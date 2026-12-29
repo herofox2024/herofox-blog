@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageBanner from '../components/PageBanner.astro';
+import ContentLayout from '../components/ContentLayout.astro';
+import { SITE_AUTHOR, SITE_TITLE } from '../consts';
+---
+<BaseLayout title="关于" description={`关于 ${SITE_TITLE}`}>
+  <PageBanner title="关于" desc={`${SITE_TITLE} 由 ${SITE_AUTHOR} 维护。`} />
+
+  <ContentLayout>
+    <article class="about post-content">
+      <p>
+        这是一个用 <a href="https://astro.build">Astro</a> 搭建的静态博客，部署在
+        <a href="https://pages.cloudflare.com">Cloudflare Pages</a> 上。
+      </p>
+      <h2>为什么自建</h2>
+      <p>
+        平台写作方便，但内容不完全属于自己。自建博客把排版、域名和内容归属都握在手里，
+        代价只是每年一点点维护时间。
+      </p>
+      <h2>这里写什么</h2>
+      <p>
+        主要是读书笔记，尤其是推理小说；偶尔也写点工作、技术和生活上的事。
+        文章底部会标注我的评分和豆瓣原文链接。
+      </p>
+      <h2>联系方式</h2>
+      <ul>
+        <li>
+          邮箱：
+          <a href="mailto:42845734@qq.com">42845734@qq.com</a>
+        </li>
+        <li>
+          <a href="https://github.com/herofox2024">GitHub</a>
+        </li>
+      </ul>
+      <h2>友链申请</h2>
+      <p>
+        欢迎交换友链。请附上站点名称、网址和一句话简介，发邮件到上面的邮箱，或在任意文章下留言。
+        友链列表见 <a href="/friends">友链页</a>。
+      </p>
+    </article>
+  </ContentLayout>
+</BaseLayout>

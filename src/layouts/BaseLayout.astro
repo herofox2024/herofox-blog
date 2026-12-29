@@ -1,0 +1,429 @@
+---
+import { SITE_TITLE, SITE_DESCRIPTION, SITE_AUTHOR, SITE_VERSION, SITE_LAST_DEPLOY } from '../consts';
+import ImageLightbox from '../components/ImageLightbox.astro';
+import SearchOverlay from '../components/SearchOverlay.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = SITE_DESCRIPTION } = Astro.props;
+const fullTitle = title === SITE_TITLE ? SITE_TITLE : `${title} · ${SITE_TITLE}`;
+const path = Astro.url.pathname;
+const year = new Date().getUTCFullYear();
+
+const navItems = [
+  { href: '/blog', label: '文章' },
+  { href: '/archive', label: '归档' },
+  { href: '/tags', label: '标签' },
+  { href: '/moments', label: '动态' },
+  { href: '/friends', label: '友链' },
+  { href: '/stats', label: '统计' },
+  { href: '/changelog', label: '更新日志' },
+  { href: '/about', label: '关于' },
+];
+
+function isCurrent(href: string) {
+  return path === href || path.startsWith(`${href}/`);
+}
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={SITE_TITLE}
+      href={new URL('rss.xml', Astro.site).href}
+    />
+    <title>{fullTitle}</title>
+    <script is:inline data-swup-ignore-script>
+      (function () {
+        var root = document.documentElement;
+        // 标记 JS 可用：剧透卡等交互组件据此决定是否启用隐藏态
+        root.classList.add('has-js');
+        // 主题
+        var theme = null;
+        try { theme = localStorage.getItem('herofox-theme'); } catch (e) {}
+        root.dataset.theme = theme ||
+          (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        // 阅读设置（键名必须与 save() 写入的一致）
+        var reading = { fontsize: 'm', lineheight: 'comfort', width: 'normal' };
+        try {
+          var saved = localStorage.getItem('herofox-reading');
+          if (saved) reading = Object.assign(reading, JSON.parse(saved));
+        } catch (e) {}
+        root.dataset.fontsize = reading.fontsize;
+        root.dataset.lineheight = reading.lineheight;
+        root.dataset.width = reading.width;
+      })();
+    </script>
+    <!-- 带版本号：部分国产浏览器（荣耀、小米等）会缓存 public 下的静态文件，
+         加 query 强制它们在发版后重新拉取 -->
+    <link rel="stylesheet" href={`/fonts/outfit.css?v=${SITE_VERSION}`} />
+    <link rel="stylesheet" href={`/fonts/yozai.css?v=${SITE_VERSION}`} />
+    <link rel="stylesheet" href={`/styles/global.css?v=${SITE_VERSION}`} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到正文</a>
+
+    <header class="top-app-bar" id="top-app-bar">
+      <button
+        class="icon-btn nav-toggle"
+        id="nav-toggle"
+        type="button"
+        aria-label="打开菜单"
+        aria-expanded="false"
+        aria-controls="mobile-nav"
+        title="菜单"
+      >
+        <span data-icon="menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="18" x2="20" y2="18"></line>
+          </svg>
+        </span>
+        <span data-icon="close" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </span>
+      </button>
+
+      <a class="top-app-bar__brand" href="/">
+        <img src="/images/avatar-256.webp" width="28" height="28" alt="" aria-hidden="true" />
+        <span>{SITE_TITLE}</span>
+      </a>
+
+      <nav class="top-app-bar__nav" aria-label="主导航">
+        <a href="/" aria-current={path === '/' ? 'page' : undefined}>首页</a>
+        {
+          navItems.map((item) => (
+            <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+              {item.label}
+            </a>
+          ))
+        }
+      </nav>
+
+      <div class="top-app-bar__actions">
+        <SearchOverlay />
+
+        <div class="reading-settings">
+          <button
+            class="icon-btn"
+            id="reading-settings-btn"
+            type="button"
+            aria-label="阅读设置"
+            title="阅读设置"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="4" y1="6" x2="20" y2="6"></line>
+              <line x1="4" y1="12" x2="14" y2="12"></line>
+              <line x1="4" y1="18" x2="18" y2="18"></line>
+            </svg>
+          </button>
+          <div class="reading-settings-pop" id="reading-settings-pop" role="dialog" aria-label="阅读设置" hidden>
+            <div class="rsp-section">
+              <div class="rsp-label">字号</div>
+              <div class="rsp-options" data-group="fontsize">
+                <button class="rsp-opt" type="button" data-value="s">小</button>
+                <button class="rsp-opt" type="button" data-value="m">中</button>
+                <button class="rsp-opt" type="button" data-value="l">大</button>
+              </div>
+            </div>
+            <div class="rsp-section">
+              <div class="rsp-label">行高</div>
+              <div class="rsp-options" data-group="lineheight">
+                <button class="rsp-opt" type="button" data-value="compact">紧凑</button>
+                <button class="rsp-opt" type="button" data-value="comfort">舒适</button>
+                <button class="rsp-opt" type="button" data-value="loose">宽松</button>
+              </div>
+            </div>
+            <div class="rsp-section">
+              <div class="rsp-label">宽度</div>
+              <div class="rsp-options" data-group="width">
+                <button class="rsp-opt" type="button" data-value="narrow">窄</button>
+                <button class="rsp-opt" type="button" data-value="normal">默认</button>
+                <button class="rsp-opt" type="button" data-value="wide">宽</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <button
+          class="icon-btn"
+          id="theme-toggle"
+          type="button"
+          aria-label="切换深浅色"
+          title="切换深浅色"
+        >
+          <span data-icon="dark">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+            </svg>
+          </span>
+          <span data-icon="light" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <line x1="12" y1="2" x2="12" y2="5"></line>
+              <line x1="12" y1="19" x2="12" y2="22"></line>
+              <line x1="2" y1="12" x2="5" y2="12"></line>
+              <line x1="19" y1="12" x2="22" y2="12"></line>
+              <line x1="4.9" y1="4.9" x2="7" y2="7"></line>
+              <line x1="17" y1="17" x2="19.1" y2="19.1"></line>
+              <line x1="4.9" y1="19.1" x2="7" y2="17"></line>
+              <line x1="17" y1="7" x2="19.1" y2="4.9"></line>
+            </svg>
+          </span>
+        </button>
+      </div>
+
+      <nav class="mobile-nav" id="mobile-nav" aria-label="移动端导航" hidden>
+        <a href="/" aria-current={path === '/' ? 'page' : undefined}>首页</a>
+        {
+          navItems.map((item) => (
+            <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+              {item.label}
+            </a>
+          ))
+        }
+      </nav>
+    </header>
+
+    <main id="main-content" class="transition-fade">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container site-footer__inner">
+        <div class="site-footer__brand-row">
+          <p class="site-footer__brand">{SITE_TITLE}</p>
+          <a class="site-footer__rss" href="/rss.xml" aria-label="RSS 订阅" title="RSS 订阅">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 11a9 9 0 0 1 9 9"></path>
+              <path d="M4 4a16 16 0 0 1 16 16"></path>
+              <circle cx="5" cy="19" r="1.5"></circle>
+            </svg>
+            RSS
+          </a>
+        </div>
+        <p class="site-footer__tagline">{SITE_DESCRIPTION}</p>
+
+        <div class="site-status">
+          <span class="site-status__label">Site Status</span>
+          <span class="site-status__value">
+            <span class="site-status__dot" aria-hidden="true"></span>
+            Online
+          </span>
+          <span class="site-status__sep" aria-hidden="true"></span>
+          <a class="site-status__meta" href="/changelog" title="查看版本日志">{SITE_VERSION}</a>
+          <span class="site-status__meta">最后部署 {SITE_LAST_DEPLOY}</span>
+          <span class="site-status__sep" aria-hidden="true"></span>
+          <span class="site-status__meta">© {year} {SITE_AUTHOR}</span>
+          <span class="site-status__meta">
+            <a href="https://astro.build">Astro</a>
+            {' · '}
+            <a href="https://pages.cloudflare.com">Cloudflare Pages</a>
+            {' · '}
+            <a href="/sitemap-index.xml">站点地图</a>
+          </span>
+        </div>
+      </div>
+    </footer>
+
+    <ImageLightbox />
+
+    <script is:inline data-swup-ignore-script>
+      (function () {
+        // 只初始化一次：Swup 换页时脚本可能被重复执行，重复绑定会导致
+        // 点击事件被触发两次（开→关），表现为「点了没反应」
+        if (window.__herofoxBaseReady) return;
+        window.__herofoxBaseReady = true;
+
+        var root = document.documentElement;
+
+        /* ---------- 主题 ---------- */
+        var themeBtn = document.getElementById('theme-toggle');
+        function paintTheme(theme) {
+          root.dataset.theme = theme;
+          var dark = theme === 'dark';
+          var d = themeBtn.querySelector('[data-icon="dark"]');
+          var l = themeBtn.querySelector('[data-icon="light"]');
+          if (d) d.hidden = dark;
+          if (l) l.hidden = !dark;
+        }
+        paintTheme(root.dataset.theme || 'light');
+        themeBtn.addEventListener('click', function () {
+          var next = (root.dataset.theme || 'light') === 'dark' ? 'light' : 'dark';
+          paintTheme(next);
+          try { localStorage.setItem('herofox-theme', next); } catch (e) {}
+        });
+
+        /* ---------- 阅读设置 ----------
+           DOM 引用每次现取：Swup 换页后元素可能被替换，缓存的旧引用会失效。 */
+        function popEl() { return document.getElementById('reading-settings-pop'); }
+        function popBtnEl() { return document.getElementById('reading-settings-btn'); }
+        var state = {
+          fontsize: root.dataset.fontsize || 'm',
+          lineheight: root.dataset.lineheight || 'comfort',
+          width: root.dataset.width || 'normal'
+        };
+
+        function paintOptions() {
+          var pop = popEl();
+          if (!pop) return;
+          var groups = pop.querySelectorAll('[data-group]');
+          for (var i = 0; i < groups.length; i++) {
+            var g = groups[i];
+            var key = g.getAttribute('data-group');
+            var opts = g.querySelectorAll('.rsp-opt');
+            for (var j = 0; j < opts.length; j++) {
+              opts[j].classList.toggle('is-active', opts[j].getAttribute('data-value') === state[key]);
+            }
+          }
+        }
+        function save() {
+          root.dataset.fontsize = state.fontsize;
+          root.dataset.lineheight = state.lineheight;
+          root.dataset.width = state.width;
+          try { localStorage.setItem('herofox-reading', JSON.stringify(state)); } catch (e) {}
+          paintOptions();
+        }
+        function togglePop(open) {
+          var pop = popEl();
+          var popBtn = popBtnEl();
+          if (!pop || !popBtn) return;
+          var willOpen = typeof open === 'boolean' ? open : pop.hidden;
+          pop.hidden = !willOpen;
+          popBtn.setAttribute('aria-expanded', String(willOpen));
+        }
+        document.addEventListener('click', function (e) {
+          var popBtn = popBtnEl();
+          if (!popBtn || !popBtn.contains(e.target)) return;
+          e.stopPropagation();
+          togglePop();
+        });
+        document.addEventListener('click', function (e) {
+          var pop = popEl();
+          if (!pop || pop.hidden) return;
+          var opt = e.target.closest('.rsp-opt');
+          if (!opt) return;
+          if (!pop.contains(opt)) return;
+          state[opt.parentElement.getAttribute('data-group')] = opt.getAttribute('data-value');
+          save();
+        });
+        document.addEventListener('click', function (e) {
+          var pop = popEl();
+          var popBtn = popBtnEl();
+          if (!pop || pop.hidden) return;
+          if (pop.contains(e.target)) return;
+          if (popBtn && popBtn.contains(e.target)) return;
+          togglePop(false);
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') togglePop(false);
+        });
+        paintOptions();
+
+        /* ---------- 移动端导航 ---------- */
+        var navToggle = document.getElementById('nav-toggle');
+        var mobileNav = document.getElementById('mobile-nav');
+        function setNav(open) {
+          mobileNav.hidden = !open;
+          navToggle.setAttribute('aria-expanded', String(open));
+          navToggle.setAttribute('aria-label', open ? '关闭菜单' : '打开菜单');
+          var m = navToggle.querySelector('[data-icon="menu"]');
+          var c = navToggle.querySelector('[data-icon="close"]');
+          if (m) m.hidden = open;
+          if (c) c.hidden = !open;
+        }
+        if (navToggle && mobileNav) {
+          navToggle.addEventListener('click', function (e) {
+            e.stopPropagation();
+            setNav(mobileNav.hidden);
+          });
+          // 点链接后收起
+          mobileNav.addEventListener('click', function (e) {
+            if (e.target.closest('a')) setNav(false);
+          });
+          document.addEventListener('click', function (e) {
+            if (mobileNav.hidden) return;
+            if (!mobileNav.contains(e.target)) setNav(false);
+          });
+          document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') setNav(false);
+          });
+          // 拉宽到桌面尺寸时自动收起，避免回到小屏时菜单还是展开态
+          var navMq = window.matchMedia('(max-width: 600px)');
+          var onNavMq = function () { if (!navMq.matches) setNav(false); };
+          if (navMq.addEventListener) navMq.addEventListener('change', onNavMq);
+          else if (navMq.addListener) navMq.addListener(onNavMq);
+        }
+
+        /* ---------- 顶栏滚动阴影 ---------- */
+        var bar = document.getElementById('top-app-bar');
+        function onScroll() {
+          bar.classList.toggle('is-scrolled', window.scrollY > 8);
+        }
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+
+        /* ---------- 导航高亮 ----------
+           Swup 只替换 <main>，顶栏是复用的，所以翻页后要手动刷新 aria-current。
+           否则从首页点「关于」，高亮还停在「首页」。 */
+        function updateNavActive() {
+          var p = location.pathname;
+          var links = document.querySelectorAll('.top-app-bar__nav a, .mobile-nav a');
+          for (var i = 0; i < links.length; i++) {
+            var href = links[i].getAttribute('href') || '';
+            var on = href === '/' ? p === '/' : (p === href || p.indexOf(href + '/') === 0);
+            if (on) links[i].setAttribute('aria-current', 'page');
+            else links[i].removeAttribute('aria-current');
+          }
+        }
+        updateNavActive();
+        document.addEventListener('astro:page-load', updateNavActive);
+      })();
+    </script>
+
+    {/*
+      评论区脚本：按需动态加载，并在每次页面切换后重新初始化。
+      放在这里是因为 Swup 只替换 <main>，页面级脚本不会随内容一起加载。
+    */}
+    <script>
+      (function () {
+        var initedEl = null;
+        function initCommentsIfNeeded() {
+          var el = document.getElementById('comments');
+          if (!el || el === initedEl) return;
+          initedEl = el;
+          import('/src/scripts/comments').then(function (m) {
+            m.initComments(el.dataset.path || '', el.dataset.remoteBase || undefined);
+          });
+        }
+        initCommentsIfNeeded();
+        document.addEventListener('astro:page-load', initCommentsIfNeeded);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,42 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageBanner from '../../components/PageBanner.astro';
+import ContentLayout from '../../components/ContentLayout.astro';
+import { formatDate, getPosts, getTags } from '../../utils';
+
+export async function getStaticPaths() {
+  return (await getTags()).map(({ tag }) => ({ params: { tag } }));
+}
+
+const { tag } = Astro.params;
+const posts = (await getPosts()).filter((post) => (post.data.tags ?? []).includes(tag));
+---
+<BaseLayout title={`标签：${tag}`} description={`标签 ${tag} 下的全部文章`}>
+  <PageBanner title={tag} desc={`共 ${posts.length} 篇。`} />
+
+  <ContentLayout>
+    <div class="m3-card">
+      {
+        posts.map((post) => (
+          <a class="row row--post" href={`/blog/${post.id}`}>
+            <span class="row__date">
+              {post.data.pubDate.getUTCFullYear()}/
+              {String(post.data.pubDate.getUTCMonth() + 1).padStart(2, '0')}
+            </span>
+            <span class="row__main">
+              <span class="row__title">{post.data.title}</span>
+              {post.data.description && (
+                <span class="row__desc">{post.data.description}</span>
+              )}
+            </span>
+            <span class="row__tags">
+              <time datetime={post.data.pubDate.toISOString()}>
+                {formatDate(post.data.pubDate)}
+              </time>
+            </span>
+          </a>
+        ))
+      }
+    </div>
+  </ContentLayout>
+</BaseLayout>

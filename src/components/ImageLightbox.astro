@@ -1,0 +1,63 @@
+---
+import '@fancyapps/ui/dist/fancybox/fancybox.css';
+
+/**
+ * 正文图片灯箱（Fancybox）
+ *
+ * 文章里的图片点击后放大查看，支持：
+ * - 左右切换（一篇有多张图时）
+ * - 滚轮 / 双指缩放、拖拽平移
+ * - 键盘 ← → Esc
+ * - 移动端手势
+ *
+ * 放在 BaseLayout 里全局加载，配合 Swup 在每次页面切换后重新绑定。
+ */
+---
+<script>
+  (function () {
+    var bound = false;
+    var Fancybox = null;
+
+    function collect() {
+      var content = document.getElementById('post-content');
+      if (!content) return;
+      var imgs = content.querySelectorAll('img');
+      for (var i = 0; i < imgs.length; i++) {
+        var img = imgs[i];
+        if (!img.getAttribute('src')) continue;
+        if (!img.getAttribute('data-fancybox')) {
+          img.setAttribute('data-fancybox', 'post');
+        }
+        if (!img.getAttribute('data-caption') && img.alt) {
+          img.setAttribute('data-caption', img.alt);
+        }
+      }
+    }
+
+    function init() {
+      collect();
+      if (!Fancybox) return;
+      // Fancybox 6 的 bind 是幂等的：已绑定的元素会跳过
+      Fancybox.bind('[data-fancybox="post"]', {
+        dragToClose: true,
+        zoom: { dragToClose: false },
+        on: {
+          reveal: function (fancybox, slide) {
+            if (slide && slide.$content) slide.$content.setAttribute('tabindex', '-1');
+          },
+        },
+      });
+    }
+
+    // 首次加载
+    import('@fancyapps/ui/dist/fancybox/fancybox.js')
+      .then(function (m) {
+        Fancybox = m.Fancybox;
+        init();
+      })
+      .catch(function () {});
+
+    // Swup 页面切换后重新收集 + 绑定
+    document.addEventListener('astro:page-load', init);
+  })();
+</script>

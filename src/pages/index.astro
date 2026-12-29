@@ -1,0 +1,74 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import { formatDate, getArchive, getPosts } from '../utils';
+import BannerWaves from '../components/BannerWaves.astro';
+import ContentLayout from '../components/ContentLayout.astro';
+
+const posts = await getPosts();
+const recent = posts.slice(0, 8);
+const archive = await getArchive();
+const years = archive.length;
+---
+<BaseLayout title={SITE_TITLE} description={SITE_DESCRIPTION}>
+  <!-- Banner：桌面显示整张海报（1536×900），文字由海报承载；
+       小屏海报文字看不清，改用下方 HTML 文字头图（见 global.css 响应式段） -->
+  <section class="banner banner--home">
+    <img
+      class="banner__img"
+      src="/images/banner/home.webp"
+      width="1536"
+      height="900"
+      alt=""
+      fetchpriority="high"
+    />
+    <div class="banner__scrim" aria-hidden="true"></div>
+    <BannerWaves />
+    <div class="banner__copy">
+      <h1 class="banner__title">{SITE_TITLE}</h1>
+      <p class="banner__tagline">{SITE_DESCRIPTION}</p>
+    </div>
+  </section>
+
+  <ContentLayout>
+      <section class="section">
+        <h2 class="section-title">最近更新</h2>
+        <div class="m3-card">
+          {
+            recent.map((post) => (
+              <a class="post-item" href={`/blog/${post.id}`}>
+                <h3 class="post-item__title">{post.data.title}</h3>
+                {post.data.description && (
+                  <p class="post-item__desc">{post.data.description}</p>
+                )}
+                <div class="post-item__meta">
+                  <time datetime={post.data.pubDate.toISOString()}>
+                    {formatDate(post.data.pubDate)}
+                  </time>
+                  <span aria-hidden="true">·</span>
+                  <span>{post.data.tags[0] ?? '未分类'}</span>
+                </div>
+              </a>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="section" style="margin-top: var(--gap-2xl)">
+        <h2 class="section-title">按年份</h2>
+        <div class="m3-card">
+          {
+            archive.map((group) => (
+              <a class="row" href={`/archive/${group.year}`}>
+                <span class="row__date">{group.year}</span>
+                <span class="row__title">{group.year} 年的 {group.posts.length} 篇</span>
+                <span class="row__tags">
+                  <span class="tag">{group.posts.length} 篇</span>
+                </span>
+              </a>
+            ))
+          }
+        </div>
+      </section>
+  </ContentLayout>
+</BaseLayout>

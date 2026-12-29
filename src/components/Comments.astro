@@ -1,0 +1,61 @@
+---
+import { initComments } from '../scripts/comments';
+
+interface Props {
+  /** 文章路径，如 /blog/2026-12-16-xxx */
+  path: string;
+}
+const { path } = Astro.props;
+// 本地预览时改用线上接口（Astro.site 形如 https://herofox-blog.pages.dev）
+const remoteBase = Astro.site ? new URL('api/comments', Astro.site).href : undefined;
+---
+<section
+  class="comments"
+  id="comments"
+  data-path={path}
+  data-remote-base={remoteBase}
+>
+  <div class="comments__head">
+    <h2 class="comments__title">
+      评论
+      <span class="comments__count" id="comment-count"></span>
+    </h2>
+    <a class="comments__jump" href="#comment-form">写评论 →</a>
+  </div>
+
+  <div class="comments__list" id="comment-list">
+    <p class="comments__empty">加载中…</p>
+  </div>
+
+  <form class="comment-form" id="comment-form">
+    <div class="comment-form__reply" id="comment-reply-notice" hidden>
+      <span>
+        回复 <strong data-nick></strong>
+      </span>
+      <button type="button" id="comment-reply-cancel">取消</button>
+    </div>
+    <input type="hidden" id="comment-parent" name="parentId" value="" />
+    <div class="comment-form__row">
+      <label class="comment-form__field">
+        <span>昵称</span>
+        <input type="text" name="nick" required maxlength="30" placeholder="怎么称呼你" />
+      </label>
+      <label class="comment-form__field">
+        <span>邮箱（不公开）</span>
+        <input type="email" name="email" maxlength="100" placeholder="用于生成头像" />
+      </label>
+      <label class="comment-form__field">
+        <span>站点（可选）</span>
+        <input type="url" name="site" maxlength="200" placeholder="https://" />
+      </label>
+    </div>
+    <label class="comment-form__field">
+      <span>内容</span>
+      <textarea name="content" required rows="4" maxlength="2000" placeholder="写下你的想法…"></textarea>
+    </label>
+    <div class="comment-form__foot">
+      <span class="comment-form__hint" id="comment-hint"></span>
+      <button class="comment-form__submit" type="submit">发表评论</button>
+    </div>
+  </form>
+</section>

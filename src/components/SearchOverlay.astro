@@ -1,0 +1,244 @@
+---
+/**
+ * 全站搜索（Pagefind）
+ *
+ * 索引用 Pagefind 在构建期生成（dist/pagefind/），前端按需加载：
+ * 只有用户点开搜索时才拉 pagefind.js + WASM + 索引分片，平时零成本。
+ *
+ * 触发器在顶栏（BaseLayout），面板挂在这里。
+ */
+---
+<!-- 桌面：像输入框一样的搜索入口 -->
+<button
+  class="search-trigger"
+  id="search-toggle"
+  type="button"
+  aria-label="搜索文章"
+  title="搜索文章（Ctrl / ⌘ + K）"
+>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" />
+    <line x1="16.5" y1="16.5" x2="21" y2="21" />
+  </svg>
+  <span class="search-trigger__text">搜索文章</span>
+  <kbd class="search-trigger__kbd">Ctrl K</kbd>
+</button>
+
+<div class="search-overlay" id="search-overlay" hidden>
+  <div class="search-dialog" role="dialog" aria-modal="true" aria-label="搜索文章">
+    <div class="search-input-row">
+      <svg class="search-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <line x1="16.5" y1="16.5" x2="21" y2="21" />
+      </svg>
+      <input
+        class="search-input"
+        id="search-input"
+        type="search"
+        placeholder="搜索文章标题、正文…"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label="搜索关键词"
+      />
+      <button class="search-close" id="search-close" type="button" aria-label="关闭搜索">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18" />
+          <line x1="18" y1="6" x2="6" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="search-body" id="search-body">
+      <p class="search-hint-text">输入关键词开始搜索，支持标题与正文内容</p>
+    </div>
+
+    <div class="search-footer">
+      <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+      <span><kbd>Enter</kbd> 打开</span>
+      <span><kbd>Esc</kbd> 关闭</span>
+    </div>
+  </div>
+</div>
+
+<script is:inline data-swup-ignore-script>
+  (function () {
+    var overlay = document.getElementById('search-overlay');
+    var input = document.getElementById('search-input');
+    var body = document.getElementById('search-body');
+    var toggleBtn = document.getElementById('search-toggle');
+    var closeBtn = document.getElementById('search-close');
+    if (!overlay || !input || !body) return;
+
+    var pagefind = null;
+    var pagefindPromise = null;
+    var timer = null;
+    var activeIndex = -1;
+    var currentResults = [];
+    var seq = 0;
+
+    function ensurePagefind() {
+      if (pagefind) return Promise.resolve(pagefind);
+      if (!pagefindPromise) {
+        pagefindPromise = import('/pagefind/pagefind.js')
+          .then(function (m) { return m.default ? m.default() : m; })
+          .then(function (p) { pagefind = p; return p; })
+          .catch(function (e) {
+            pagefindPromise = null;
+            throw e;
+          });
+      }
+      return pagefindPromise;
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function setActive(i) {
+      var items = body.querySelectorAll('.search-item');
+      if (!items.length) return;
+      activeIndex = Math.max(0, Math.min(items.length - 1, i));
+      for (var k = 0; k < items.length; k++) {
+        items[k].classList.toggle('is-active', k === activeIndex);
+        items[k].setAttribute('aria-selected', k === activeIndex ? 'true' : 'false');
+      }
+      var cur = items[activeIndex];
+      if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+    }
+
+    function renderResults(results) {
+      currentResults = results;
+      activeIndex = results.length ? 0 : -1;
+      if (!results.length) {
+        body.innerHTML = '<p class="search-empty">没有找到相关文章，换个关键词试试</p>';
+        return;
+      }
+      var html = '<ul class="search-list" role="listbox">';
+      results.forEach(function (r, i) {
+        html += '<li class="search-item' + (i === 0 ? ' is-active' : '') + '" role="option" data-index="' + i + '">' +
+          '<a class="search-item__link" href="' + esc(r.url) + '">' +
+            '<span class="search-item__meta">' + esc(r.meta || '') + '</span>' +
+            '<span class="search-item__title">' + (r.title || '(无标题)') + '</span>' +
+            (r.excerpt ? '<span class="search-item__excerpt">' + r.excerpt + '</span>' : '') +
+          '</a></li>';
+      });
+      html += '</ul>';
+      body.innerHTML = html;
+
+      var links = body.querySelectorAll('.search-item__link');
+      for (var j = 0; j < links.length; j++) {
+        links[j].addEventListener('click', function () { close(); });
+      }
+    }
+
+    function renderMessage(text, cls) {
+      currentResults = [];
+      activeIndex = -1;
+      body.innerHTML = '<p class="' + (cls || 'search-hint-text') + '">' + esc(text) + '</p>';
+    }
+
+    function doSearch(q) {
+      q = (q || '').trim();
+      if (!q) {
+        renderMessage('输入关键词开始搜索，支持标题与正文内容');
+        return;
+      }
+      var mySeq = ++seq;
+      renderMessage('搜索中…', 'search-loading');
+      ensurePagefind()
+        .then(function (pf) {
+          return pf.search(q);
+        })
+        .then(function (res) {
+          if (mySeq !== seq) return; // 过期请求丢弃
+          var out = [];
+          var list = res.results || [];
+          var limit = Math.min(list.length, 20);
+          /* 并行取详情，比串行快一个数量级 */
+          var jobs = [];
+          for (var i = 0; i < limit; i++) {
+            jobs.push(list[i].data().then(function (d) {
+              var meta = d.meta || {};
+              return {
+                url: d.url,
+                title: meta.title || d.title || '',
+                meta: meta.date || '',
+                excerpt: d.excerpt || '',
+              };
+            }));
+          }
+          return Promise.all(jobs).then(function (out) {
+            if (mySeq !== seq) return;
+            renderResults(out);
+          });
+        })
+        .catch(function () {
+          if (mySeq !== seq) return;
+          renderMessage('搜索服务暂时不可用，请稍后再试', 'search-empty');
+        });
+    }
+
+    function open() {
+      overlay.hidden = false;
+      document.documentElement.classList.add('is-search-open');
+      setTimeout(function () { input.focus(); }, 30);
+    }
+
+    function close() {
+      overlay.hidden = true;
+      document.documentElement.classList.remove('is-search-open');
+      input.blur();
+    }
+
+    function toggle() {
+      if (overlay.hidden) open(); else close();
+    }
+
+    if (toggleBtn) toggleBtn.addEventListener('click', toggle);
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) close();
+    });
+
+    input.addEventListener('input', function () {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () { doSearch(input.value); }, 180);
+    });
+
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActive(activeIndex + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActive(activeIndex - 1);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        var item = body.querySelector('.search-item.is-active .search-item__link');
+        if (item) location.href = item.getAttribute('href');
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !overlay.hidden) close();
+      // Ctrl/Cmd + K 打开搜索
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        open();
+      }
+      // 直接打字时自动聚焦（不在输入框里时）
+      if (!overlay.hidden) return;
+      if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        var t = e.target;
+        var tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || (t && t.isContentEditable)) return;
+        open();
+      }
+    });
+  })();
+</script>

@@ -1,0 +1,26 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageBanner from '../../components/PageBanner.astro';
+import ContentLayout from '../../components/ContentLayout.astro';
+import { getTags } from '../../utils';
+
+const tags = await getTags();
+---
+<BaseLayout title="标签" description="全部标签及文章数">
+  <PageBanner title="标签" desc={`共 ${tags.length} 个标签。`} />
+
+  <ContentLayout>
+    <div class="m3-card widget">
+      <div class="chip-list" style="padding: 0">
+        {
+          tags.map(({ tag, count }) => (
+            <a class="chip" href={`/tags/${encodeURIComponent(tag)}`}>
+              {tag}
+              <span class="count">{count} 篇</span>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </ContentLayout>
+</BaseLayout>

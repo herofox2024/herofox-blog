@@ -1,0 +1,22 @@
+---
+interface Props {
+  title: string;
+  desc?: string;
+}
+
+const { title, desc } = Astro.props;
+---
+<section class="banner banner--page">
+  <img class="banner__img" src="/images/banner/home.webp" alt="" />
+  <div class="banner__scrim" aria-hidden="true"></div>
+  <div class="banner__copy">
+    <h1 class="banner__title">{title}</h1>
+    {
+      desc && (
+        <p class="banner__tagline">
+          {desc}
+        </p>
+      )
+    }
+  </div>
+</section>

@@ -1,0 +1,36 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageBanner from '../../components/PageBanner.astro';
+import ContentLayout from '../../components/ContentLayout.astro';
+import { formatDate, getPosts } from '../../utils';
+
+const posts = await getPosts();
+---
+<BaseLayout title="文章" description="全部文章列表">
+  <PageBanner title="文章" desc={`共 ${posts.length} 篇，按发布时间倒序。`} />
+
+  <ContentLayout>
+    <div class="m3-card">
+      {
+        posts.map((post) => (
+          <a class="row row--post" href={`/blog/${post.id}`}>
+            <span class="row__date">{formatDate(post.data.pubDate)}</span>
+            <span class="row__main">
+              <span class="row__title">{post.data.title}</span>
+              {post.data.description && (
+                <span class="row__desc">{post.data.description}</span>
+              )}
+            </span>
+            <span class="row__tags">
+              {
+                post.data.tags.slice(0, 2).map((tag) => (
+                  <span class="tag">{tag}</span>
+                ))
+              }
+            </span>
+          </a>
+        ))
+      }
+    </div>
+  </ContentLayout>
+</BaseLayout>

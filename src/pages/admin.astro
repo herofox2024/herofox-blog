@@ -1,0 +1,201 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageBanner from '../components/PageBanner.astro';
+import { SITE_ADMIN_NICK } from '../consts';
+---
+<BaseLayout title="评论管理" description="管理本站评论">
+  <PageBanner
+    title="评论管理"
+    desc={`输入管理口令后加载全部评论，可回复或删除。回复会以「${SITE_ADMIN_NICK}」的站长身份显示。`}
+  />
+
+  <div class="container" style="padding-top: var(--gap-2xl); padding-bottom: var(--gap-2xl)">
+  <p class="admin-crosslink"><a href="/admin/music/">音乐歌单管理 →</a></p>
+  <div class="admin-bar">
+    <input
+      type="password"
+      id="admin-token"
+      placeholder="管理口令"
+      autocomplete="off"
+    />
+    <button type="button" id="admin-load" class="comment-form__submit">加载评论</button>
+    <span class="comment-form__hint" id="admin-hint"></span>
+  </div>
+
+  <div class="admin-reply" id="admin-reply" hidden>
+    <div class="admin-reply__head">
+      <span>
+        以 <strong>{SITE_ADMIN_NICK}</strong> 的身份回复
+        <span class="admin-reply__target" data-nick></span>
+      </span>
+      <button type="button" id="admin-reply-cancel">取消</button>
+    </div>
+    <textarea id="admin-reply-content" rows="3" maxlength="2000" placeholder="写下回复…"></textarea>
+    <div class="admin-reply__foot">
+      <span class="comment-form__hint" id="admin-reply-hint"></span>
+      <button type="button" id="admin-reply-submit" class="comment-form__submit">发表回复</button>
+    </div>
+  </div>
+
+  <div id="admin-list" class="admin-list"></div>
+  </div>
+
+  <script>
+    import { SITE_ADMIN_NICK } from '../consts';
+
+    (function () {
+      var tokenEl = document.getElementById('admin-token');
+      var loadBtn = document.getElementById('admin-load');
+      var hint = document.getElementById('admin-hint');
+      var listEl = document.getElementById('admin-list');
+      var replyBox = document.getElementById('admin-reply');
+      var replyTarget = replyBox.querySelector('[data-nick]');
+      var replyCancel = document.getElementById('admin-reply-cancel');
+      var replyContent = document.getElementById('admin-reply-content');
+      var replyHint = document.getElementById('admin-reply-hint');
+      var replySubmit = document.getElementById('admin-reply-submit');
+
+      var replyTo: { id: string; nick: string; path: string } | null = null;
+
+      try { tokenEl.value = localStorage.getItem('herofox-admin-token') || ''; } catch (e) {}
+
+      function setHint(text: string, isError: boolean) {
+        hint.textContent = text || '';
+        hint.classList.toggle('is-error', !!isError);
+      }
+
+      function timeText(ts: number) {
+        var d = new Date(Number(ts));
+        function p(n: number) { return String(n).padStart(2, '0'); }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+          ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+      }
+
+      function render(comments: any[]) {
+        listEl.textContent = '';
+        if (!comments.length) {
+          var p = document.createElement('p');
+          p.className = 'comments__empty';
+          p.textContent = '还没有任何评论。';
+          listEl.appendChild(p);
+          return;
+        }
+        comments.forEach(function (c) {
+          var row = document.createElement('div');
+          row.className = 'admin-row';
+
+          var main = document.createElement('div');
+          main.className = 'admin-row__main';
+
+          var meta = document.createElement('div');
+          meta.className = 'admin-row__meta';
+          meta.textContent = c.nick + ' · ' + c.path + ' · ' + timeText(c.created_at) +
+            (c.ip ? ' · ' + c.ip : '') + (Number(c.is_admin) === 1 ? ' · 站长' : '');
+
+          var body = document.createElement('div');
+          body.className = 'admin-row__body';
+          body.textContent = c.content;
+
+          main.appendChild(meta);
+          main.appendChild(body);
+
+          var actions = document.createElement('div');
+          actions.className = 'admin-row__actions';
+
+          var replyBtn = document.createElement('button');
+          replyBtn.type = 'button';
+          replyBtn.className = 'admin-row__del admin-row__del--reply';
+          replyBtn.textContent = '回复';
+          replyBtn.addEventListener('click', function () { openReply(c); });
+
+          var del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'admin-row__del';
+          del.textContent = '删除';
+          del.addEventListener('click', function () {
+            if (!confirm('确定删除这条评论？')) return;
+            fetch('/api/comments/' + encodeURIComponent(c.id), {
+              method: 'DELETE',
+              headers: { 'x-admin-token': tokenEl.value.trim() }
+            })
+              .then(function (r) { return r.json(); })
+              .then(function () { load(); })
+              .catch(function (e) { setHint('删除失败：' + e.message, true); });
+          });
+
+          actions.appendChild(replyBtn);
+          actions.appendChild(del);
+
+          row.appendChild(main);
+          row.appendChild(actions);
+          listEl.appendChild(row);
+        });
+      }
+
+      function load() {
+        var token = tokenEl.value.trim();
+        if (!token) { setHint('请先输入管理口令', true); return; }
+        try { localStorage.setItem('herofox-admin-token', token); } catch (e) {}
+        setHint('加载中…', false);
+        fetch('/api/comments/all', { headers: { 'x-admin-token': token } })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.error || '加载失败');
+            setHint('共 ' + res.d.comments.length + ' 条', false);
+            render(res.d.comments);
+          })
+          .catch(function (e) { setHint(e.message, true); });
+      }
+
+      function openReply(c: any) {
+        replyTo = { id: c.id, nick: c.nick, path: c.path };
+        replyTarget.textContent = '@' + c.nick;
+        replyBox.hidden = false;
+        replyHint.textContent = '';
+        replyContent.value = '';
+        replyContent.focus();
+      }
+
+      replyCancel.addEventListener('click', function () {
+        replyBox.hidden = true;
+        replyTo = null;
+      });
+
+      replySubmit.addEventListener('click', function () {
+        if (!replyTo) return;
+        var token = tokenEl.value.trim();
+        var content = replyContent.value.trim();
+        if (!content) { replyHint.textContent = '请填写回复内容'; replyHint.classList.add('is-error'); return; }
+        replyHint.textContent = '发表中…';
+        replyHint.classList.remove('is-error');
+        fetch('/api/comments', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-admin-token': token },
+          body: JSON.stringify({
+            path: replyTo.path,
+            nick: SITE_ADMIN_NICK,
+            content: content,
+            parentId: replyTo.id,
+          }),
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.error || '发表失败');
+            replyBox.hidden = true;
+            replyTo = null;
+            setHint('回复已发表。', false);
+            load();
+          })
+          .catch(function (e) {
+            replyHint.textContent = e.message;
+            replyHint.classList.add('is-error');
+          });
+      });
+
+      loadBtn.addEventListener('click', load);
+      tokenEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') load();
+      });
+    })();
+  </script>
+</BaseLayout>

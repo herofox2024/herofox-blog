@@ -1,0 +1,70 @@
+---
+/**
+ * 侧栏公告卡
+ *
+ * 内容放在这里改就行（标题 / 正文 / 按钮文案和链接）。
+ * 右上角按钮是「折叠 / 展开」，不是永久关闭 —— 点一下收成一条标题栏，
+ * 再点一下展开回来，状态记在 localStorage。
+ * 想恢复默认展开，清掉浏览器里 `herofox-announcement-collapsed` 这个键即可。
+ */
+---
+<section class="m3-card widget announcement" id="announcement-card" aria-label="公告">
+  <div class="announcement__head">
+    <h2 class="widget__title announcement__title">正在读</h2>
+    <button
+      class="announcement__toggle"
+      id="announcement-toggle"
+      type="button"
+      aria-expanded="true"
+      aria-controls="announcement-body"
+      aria-label="收起公告"
+      title="收起公告"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m18 15-6-6-6 6" />
+      </svg>
+    </button>
+  </div>
+
+  <div class="announcement__body" id="announcement-body">
+    <p class="announcement__text">
+      夕木春央《乐园》已看完，追平《方舟》，超越《十诫》。
+    </p>
+
+    <a class="announcement__link" href="/tags/推理/">
+      看我的推理书评
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6" />
+      </svg>
+    </a>
+  </div>
+</section>
+
+<script is:inline>
+  (function () {
+    var KEY = 'herofox-announcement-collapsed';
+    var card = document.getElementById('announcement-card');
+    var btn = document.getElementById('announcement-toggle');
+    if (!card || !btn) return;
+
+    function paint(collapsed) {
+      card.classList.toggle('is-collapsed', collapsed);
+      btn.setAttribute('aria-expanded', String(!collapsed));
+      var label = collapsed ? '展开公告' : '收起公告';
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+    }
+
+    var collapsed = false;
+    try { collapsed = localStorage.getItem(KEY) === '1'; } catch (e) {}
+    paint(collapsed);
+
+    btn.addEventListener('click', function () {
+      var next = !card.classList.contains('is-collapsed');
+      paint(next);
+      try { localStorage.setItem(KEY, next ? '1' : '0'); } catch (e) {}
+    });
+  })();
+</script>

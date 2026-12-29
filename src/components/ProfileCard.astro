@@ -1,0 +1,70 @@
+---
+/**
+ * 侧栏个人资料卡
+ *
+ * 首页和文章页的左侧栏共用。统计数字由调用方传入，避免组件内部重复查库。
+ */
+import { SITE_AUTHOR } from '../consts';
+
+interface Props {
+  posts: number;
+  years: number;
+  tags: number;
+}
+
+const { posts, years, tags } = Astro.props;
+---
+<div class="m3-card widget profile">
+  <div class="profile__avatar">
+    <img
+      src="/images/avatar.webp"
+      srcset="/images/avatar-256.webp 256w, /images/avatar.webp 550w"
+      sizes="96px"
+      width="96"
+      height="96"
+      alt={`${SITE_AUTHOR} 的头像`}
+      loading="lazy"
+    />
+  </div>
+  <p class="profile__name">{SITE_AUTHOR}</p>
+  <p class="profile__bio">看书、玩游戏，分享工作生活的小窝。</p>
+  <div class="profile__social">
+    <a href="/rss.xml" aria-label="RSS" title="RSS">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 11a9 9 0 0 1 9 9"></path>
+        <path d="M4 4a16 16 0 0 1 16 16"></path>
+        <circle cx="5" cy="19" r="1.5"></circle>
+      </svg>
+    </a>
+    <a href="mailto:42845734@qq.com" aria-label="邮箱" title="邮箱">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+        <path d="m2 7 10 6 10-6"></path>
+      </svg>
+    </a>
+    <a href="/about" aria-label="关于" title="关于">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"></circle>
+        <path d="M12 16v-4"></path>
+        <path d="M12 8h.01"></path>
+      </svg>
+    </a>
+  </div>
+  <div class="profile__stats">
+    <div class="profile__stat">
+      <b>{posts}</b>
+      <span>文章</span>
+    </div>
+    <div class="profile__stat">
+      <b>{years}</b>
+      <span>年</span>
+    </div>
+    <div class="profile__stat">
+      <b>{tags}</b>
+      <span>标签</span>
+    </div>
+  </div>
+</div>

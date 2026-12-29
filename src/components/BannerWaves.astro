@@ -1,0 +1,36 @@
+---
+/**
+ * Banner 底部波浪
+ *
+ * 4 层同一条波浪路径叠在一起，透明度 25% / 50% / 65% / 75%，
+ * 动画时长 7s / 10s / 13s / 25s 且方向相反 —— 层叠后形成有纵深感的流动效果。
+ *
+ * 填充色用 var(--surface)，正好是页面背景色，
+ * 所以波浪能把 banner 底部「融」进下面的内容区，不会留下硬边。
+ *
+ * 样式在 public/styles/global.css 的「Banner 波浪」段。
+ */
+---
+<div class="banner__waves" aria-hidden="true">
+  <svg
+    class="banner__waves-svg"
+    xmlns="http://www.w3.org/2000/svg"
+    xmlns:xlink="http://www.w3.org/1999/xlink"
+    viewBox="0 24 150 28"
+    preserveAspectRatio="none"
+    shape-rendering="geometricPrecision"
+  >
+    <defs>
+      <path
+        id="herofox-gentle-wave"
+        d="M-160 44c30 0 58-18 88-18s 58 18 88 18 58-18 88-18 58 18 88 18 v48h-352z"
+      />
+    </defs>
+    <g class="banner__waves-group">
+      <use xlink:href="#herofox-gentle-wave" x="48" y="0" class="banner__wave banner__wave--1" />
+      <use xlink:href="#herofox-gentle-wave" x="48" y="3" class="banner__wave banner__wave--2" />
+      <use xlink:href="#herofox-gentle-wave" x="48" y="5" class="banner__wave banner__wave--3" />
+      <use xlink:href="#herofox-gentle-wave" x="48" y="7" class="banner__wave banner__wave--4" />
+    </g>
+  </svg>
+</div>

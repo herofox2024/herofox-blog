@@ -1,0 +1,55 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageBanner from '../../components/PageBanner.astro';
+import ContentLayout from '../../components/ContentLayout.astro';
+import { getArchive } from '../../utils';
+
+export async function getStaticPaths() {
+  const groups = await getArchive();
+  return groups.map((group) => ({ params: { year: String(group.year) } }));
+}
+
+const { year } = Astro.params;
+const groups = await getArchive();
+const group = groups.find((g) => g.year === Number(year));
+const posts = group?.posts ?? [];
+---
+<BaseLayout title={`${year} 年归档`} description={`${year} 年发表的 ${posts.length} 篇文章`}>
+  <PageBanner
+    title={`${year} 年`}
+    desc={`这一年共 ${posts.length} 篇。`}
+  />
+
+  <ContentLayout>
+    <div class="m3-card">
+      {
+        posts.map((post) => (
+          <a class="row row--post" href={`/blog/${post.id}`}>
+            <span class="row__date">
+              {String(post.data.pubDate.getUTCMonth() + 1).padStart(2, '0')}/
+              {String(post.data.pubDate.getUTCDate()).padStart(2, '0')}
+            </span>
+            <span class="row__main">
+              <span class="row__title">{post.data.title}</span>
+              {post.data.description && (
+                <span class="row__desc">{post.data.description}</span>
+              )}
+            </span>
+            <span class="row__tags">
+              <span class="tag">{post.data.tags[0] ?? '未分类'}</span>
+            </span>
+          </a>
+        ))
+      }
+    </div>
+    <p style="margin-top: var(--gap-xl)">
+      <a href="/archive">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        查看全部年份
+      </a>
+    </p>
+  </ContentLayout>
+</BaseLayout>

@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageBanner from '../components/PageBanner.astro';
+---
+<BaseLayout title="页面不存在" description="404">
+  <PageBanner title="404" desc="你要找的页面不存在，或者已经被移动。" />
+
+  <div class="container">
+    <div class="notfound">
+      <div class="notfound__code">404</div>
+      <h1 class="notfound__title">页面不存在</h1>
+      <p class="notfound__desc">
+        链接可能写错了，或者这篇文章已经删除。
+      </p>
+      <p>
+        <a class="comment-form__submit" style="display:inline-block" href="/">回到首页</a>
+        {'　·　'}
+        <a href="/blog">看看文章</a>
+      </p>
+    </div>
+  </div>
+</BaseLayout>

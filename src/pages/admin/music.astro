@@ -1,0 +1,363 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageBanner from '../../components/PageBanner.astro';
+---
+
+<BaseLayout title="音乐歌单管理" description="管理博客音乐播放器使用的网易云 / QQ 音乐 / 酷狗歌单">
+  <PageBanner
+    title="音乐歌单管理"
+    desc="粘贴歌单链接即可添加。设成「当前播放」的那个歌单会立刻出现在前台播放器里，无需重新部署。"
+  />
+
+  <div class="container music-admin" style="padding-top: var(--gap-2xl); padding-bottom: var(--gap-2xl)">
+    <p class="admin-crosslink">
+      <a href="/admin/">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        评论管理
+      </a>
+    </p>
+    <div class="admin-bar">
+      <input
+        type="password"
+        id="token"
+        placeholder="管理口令"
+        autocomplete="off"
+      />
+      <button type="button" id="load" class="comment-form__submit">加载歌单</button>
+      <span class="comment-form__hint" id="hint"></span>
+    </div>
+
+    <!-- 添加 / 编辑 -->
+    <form class="music-form" id="form" autocomplete="off">
+      <h2 class="music-form__title" id="form-title">添加歌单</h2>
+
+      <label class="music-form__field">
+        <span class="music-form__label">歌单链接或 ID</span>
+        <input
+          type="text"
+          id="f-link"
+          placeholder="https://music.163.com/#/playlist?id=17610268852"
+        />
+      </label>
+
+      <div class="music-form__row">
+        <label class="music-form__field">
+          <span class="music-form__label">歌单名称</span>
+          <input type="text" id="f-name" maxlength="40" placeholder="例如：开车听的" />
+        </label>
+        <label class="music-form__field">
+          <span class="music-form__label">平台</span>
+          <select id="f-server">
+            <option value="netease">网易云音乐</option>
+            <option value="tencent">QQ 音乐</option>
+            <option value="kugou">酷狗音乐</option>
+            <option value="xiami">虾米音乐</option>
+            <option value="baidu">百度音乐</option>
+          </select>
+        </label>
+        <label class="music-form__field">
+          <span class="music-form__label">类型</span>
+          <select id="f-type">
+            <option value="playlist">歌单</option>
+            <option value="song">单曲</option>
+            <option value="album">专辑</option>
+            <option value="artist">歌手</option>
+          </select>
+        </label>
+      </div>
+
+      <p class="music-form__msg" id="form-msg"></p>
+
+      <div class="music-form__actions">
+        <button type="submit" id="f-save" class="comment-form__submit">保存</button>
+        <button type="button" id="f-cancel" class="music-form__cancel" hidden>取消编辑</button>
+      </div>
+    </form>
+
+    <h2 class="music-admin__subtitle">已有歌单</h2>
+    <div id="list" class="admin-list"></div>
+  </div>
+
+  <script>
+    (function () {
+      var tokenEl = document.getElementById('token');
+      var loadBtn = document.getElementById('load');
+      var hint = document.getElementById('hint');
+      var listEl = document.getElementById('list');
+
+      var form = document.getElementById('form');
+      var formTitle = document.getElementById('form-title');
+      var fLink = document.getElementById('f-link');
+      var fName = document.getElementById('f-name');
+      var fServer = document.getElementById('f-server');
+      var fType = document.getElementById('f-type');
+      var formMsg = document.getElementById('form-msg');
+      var fCancel = document.getElementById('f-cancel');
+
+      var editingId: string | null = null;
+      var playlists: any[] = [];
+
+      try { tokenEl.value = localStorage.getItem('herofox-admin-token') || ''; } catch (e) {}
+
+      /* ---------- 工具 ---------- */
+      function setHint(text: string, isError: boolean) {
+        hint.textContent = text || '';
+        hint.classList.toggle('is-error', !!isError);
+      }
+
+      function setFormMsg(text: string, isError: boolean) {
+        formMsg.textContent = text || '';
+        formMsg.classList.toggle('is-error', !!isError);
+      }
+
+      function token() { return tokenEl.value.trim(); }
+
+      /**
+       * 从链接里解析出平台与 ID。
+       * 支持整条链接、裸 ID、以及带多余参数的链接。
+       */
+      function parseLink(text: string): { server: string | null; id: string } | null {
+        const raw = String(text || '').trim();
+        if (!raw) return null;
+
+        // 网易云：/playlist?id=xxx、/song?id=xxx、/album?id=xxx
+        let m = raw.match(/music\.163\.com[^\s]*?[?&#]id=(\d+)/i);
+        if (m) return { server: 'netease', id: m[1] };
+        m = raw.match(/163\.com[^\s]*?[?&#]id=(\d+)/i);
+        if (m) return { server: 'netease', id: m[1] };
+
+        // QQ 音乐：/n/ryqq/playlist/xxx、?playlistid=xxx
+        m = raw.match(/y\.qq\.com[^\s]*?playlist\/(\d+)/i);
+        if (m) return { server: 'tencent', id: m[1] };
+        m = raw.match(/y\.qq\.com[^\s]*?[?&#](?:playlist|song|album)id=(\d+)/i);
+        if (m) return { server: 'tencent', id: m[1] };
+
+        // 酷狗：/k/xxx.html 或 ?id=xxx
+        m = raw.match(/kugou\.com[^\s]*?[?&#]id=(\d+)/i);
+        if (m) return { server: 'kugou', id: m[1] };
+        m = raw.match(/kugou\.com[^\s]*?\/([0-9a-f]{16,32})/i);
+        if (m) return { server: 'kugou', id: m[1] };
+
+        // 裸数字 ID
+        m = raw.match(/^(\d{4,})$/);
+        if (m) return { server: null, id: m[1] };
+
+        return null;
+      }
+
+      function platformLabel(server: string) {
+        return { netease: '网易云', tencent: 'QQ 音乐', kugou: '酷狗', xiami: '虾米', baidu: '百度' }[server] || server;
+      }
+
+      function timeText(ts: number) {
+        const d = new Date(Number(ts));
+        const p = (n: number) => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+          ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+      }
+
+      /* ---------- 渲染 ---------- */
+      function render() {
+        listEl.textContent = '';
+        if (!playlists.length) {
+          const p = document.createElement('p');
+          p.className = 'comments__empty';
+          p.textContent = '还没有歌单。上面粘贴一个链接就能加上。';
+          listEl.appendChild(p);
+          return;
+        }
+        playlists.forEach(function (pl) {
+          const row = document.createElement('div');
+          row.className = 'admin-row' + (pl.isActive ? ' music-playlist--active' : '');
+
+          const main = document.createElement('div');
+          main.className = 'admin-row__main';
+
+          const title = document.createElement('div');
+          title.className = 'music-playlist__name';
+          title.textContent = pl.name;
+          if (pl.isActive) {
+            const badge = document.createElement('span');
+            badge.className = 'music-playlist__badge';
+            badge.textContent = '当前播放';
+            title.appendChild(badge);
+          }
+
+          const meta = document.createElement('div');
+          meta.className = 'admin-row__meta';
+          meta.textContent = platformLabel(pl.server) + ' · ' + pl.sourceId +
+            ' · 更新于 ' + timeText(pl.updatedAt);
+
+          main.appendChild(title);
+          main.appendChild(meta);
+
+          const actions = document.createElement('div');
+          actions.className = 'admin-row__actions';
+
+          if (!pl.isActive) {
+            const activeBtn = document.createElement('button');
+            activeBtn.type = 'button';
+            activeBtn.className = 'admin-row__del admin-row__del--reply';
+            activeBtn.textContent = '设为当前';
+            activeBtn.addEventListener('click', function () { setActive(pl); });
+            actions.appendChild(activeBtn);
+          }
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'admin-row__del';
+          editBtn.textContent = '编辑';
+          editBtn.addEventListener('click', function () { startEdit(pl); });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'admin-row__del';
+          delBtn.textContent = '删除';
+          delBtn.addEventListener('click', function () { remove(pl); });
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+
+          row.appendChild(main);
+          row.appendChild(actions);
+          listEl.appendChild(row);
+        });
+      }
+
+      /* ---------- 数据 ---------- */
+      function load(message) {
+        const t = token();
+        if (!t) { setHint('请先输入管理口令', true); return; }
+        try { localStorage.setItem('herofox-admin-token', t); } catch (e) {}
+        setHint('加载中…', false);
+        fetch('/api/music?all=1', { headers: { 'x-admin-token': t } })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.error || '加载失败');
+            playlists = res.d.playlists || [];
+            // 有自定义提示就显示它，否则显示总数
+            setHint(message || ('共 ' + playlists.length + ' 个歌单'), false);
+            render();
+          })
+          .catch(function (e) { setHint(e.message, true); });
+      }
+
+      function setActive(pl: any) {
+        setHint('正在切换…', false);
+        fetch('/api/music/' + encodeURIComponent(pl.id), {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json', 'x-admin-token': token() },
+          body: JSON.stringify({ active: true }),
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.error || '切换失败');
+            load('已切换为「' + pl.name + '」，前台刷新即可生效。');
+          })
+          .catch(function (e) { setHint(e.message, true); });
+      }
+
+      function remove(pl: any) {
+        if (!confirm('确定删除歌单「' + pl.name + '」？' + (pl.isActive ? '\n它是当前播放的歌单，删除后会默认切到最早添加的那个。' : ''))) return;
+        fetch('/api/music/' + encodeURIComponent(pl.id), {
+          method: 'DELETE',
+          headers: { 'x-admin-token': token() },
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.error || '删除失败');
+            if (editingId === pl.id) resetForm();
+            load('已删除「' + pl.name + '」。');
+          })
+          .catch(function (e) { setHint(e.message, true); });
+      }
+
+      /* ---------- 表单 ---------- */
+      function resetForm() {
+        editingId = null;
+        formTitle.textContent = '添加歌单';
+        fLink.value = '';
+        fName.value = '';
+        fServer.value = 'netease';
+        fType.value = 'playlist';
+        fCancel.hidden = true;
+        setFormMsg('', false);
+      }
+
+      function startEdit(pl: any) {
+        editingId = pl.id;
+        formTitle.textContent = '编辑歌单';
+        fLink.value = pl.sourceId;
+        fName.value = pl.name;
+        fServer.value = pl.server;
+        fType.value = pl.type;
+        fCancel.hidden = false;
+        setFormMsg('正在编辑「' + pl.name + '」', false);
+        fName.focus();
+      }
+
+      fLink.addEventListener('input', function () {
+        const parsed = parseLink(fLink.value);
+        if (parsed) {
+          if (parsed.server) fServer.value = parsed.server;
+          if (!fName.value) fName.value = guessName(fLink.value);
+        }
+      });
+
+      function guessName(text: string) {
+        const parsed = parseLink(text);
+        return parsed ? '歌单 ' + parsed.id.slice(-6) : '';
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const t = token();
+        if (!t) { setFormMsg('请先在上方输入管理口令', true); return; }
+
+        const linkRaw = fLink.value.trim();
+        const parsed = parseLink(linkRaw);
+        const sourceId = parsed ? parsed.id : linkRaw.replace(/\s+/g, '');
+        const server = (parsed && parsed.server) || fServer.value;
+        const name = fName.value.trim() || (sourceId ? '歌单 ' + sourceId.slice(-6) : '');
+
+        if (!sourceId) { setFormMsg('请填写歌单链接或 ID', true); return; }
+        if (!name) { setFormMsg('请填写歌单名称', true); return; }
+
+        const payload = { name: name, server: server, type: fType.value, sourceId: sourceId };
+        const url = editingId
+          ? '/api/music/' + encodeURIComponent(editingId)
+          : '/api/music';
+        const method = editingId ? 'PUT' : 'POST';
+
+        setFormMsg('保存中…', false);
+        fetch(url, {
+          method: method,
+          headers: { 'content-type': 'application/json', 'x-admin-token': t },
+          body: JSON.stringify(payload),
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            if (!res.ok) throw new Error(res.d.error || '保存失败');
+            resetForm();
+            setFormMsg('已保存「' + name + '」。', false);
+            load();
+          })
+          .catch(function (err) { setFormMsg(err.message, true); });
+      });
+
+      fCancel.addEventListener('click', resetForm);
+      // 注意：不能直接把 load 当监听器，事件对象会被当成提示语传进去
+      loadBtn.addEventListener('click', function () { load(); });
+      tokenEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') load();
+      });
+
+      // 先渲染一次空态，避免没输入口令时列表区一片空白
+      render();
+      load();
+    })();
+  </script>
+</BaseLayout>

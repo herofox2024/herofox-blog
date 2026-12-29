@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageBanner from '../components/PageBanner.astro';
+import ContentLayout from '../components/ContentLayout.astro';
+import { getArchive } from '../utils';
+
+const archive = await getArchive();
+const total = archive.reduce((n, g) => n + g.posts.length, 0);
+---
+<BaseLayout title="归档" description="按年份归档的全部文章">
+  <PageBanner title="归档" desc={`按年份分组，共 ${total} 篇。点年份可只看那一年。`} />
+
+  <ContentLayout>
+    {
+      archive.map((group) => (
+        <section class="year-group">
+          <h2 class="year-group__title">
+            <a href={`/archive/${group.year}`}>{group.year}</a>
+          </h2>
+          <div class="m3-card">
+            {group.posts.map((post) => (
+              <a class="row row--post" href={`/blog/${post.id}`}>
+                <span class="row__date">
+                  {String(post.data.pubDate.getUTCMonth() + 1).padStart(2, '0')}/
+                  {String(post.data.pubDate.getUTCDate()).padStart(2, '0')}
+                </span>
+                <span class="row__main">
+                  <span class="row__title">{post.data.title}</span>
+                </span>
+                <span class="row__tags">
+                  <span class="tag">{post.data.tags[0] ?? '未分类'}</span>
+                </span>
+              </a>
+            ))}
+          </div>
+        </section>
+      ))
+    }
+  </ContentLayout>
+</BaseLayout>

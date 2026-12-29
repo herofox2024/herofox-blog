@@ -1,0 +1,37 @@
+---
+/**
+ * 文章右侧目录（TOC）
+ * 条目在构建期由文章标题生成（BlogPost 传入 render() 的 headings）；
+ * 没有标题时加 is-empty，靠 CSS 隐藏侧栏并让正文居中。
+ */
+interface Props {
+  headings?: { depth: number; slug: string; text: string }[];
+}
+const { headings = [] } = Astro.props;
+const items = headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+<aside
+  class:list={['toc', { 'is-empty': items.length === 0 }]}
+  id="article-toc"
+  aria-label="文章目录"
+>
+  <div class="toc__inner">
+    <div class="toc__title">目录</div>
+    <nav class="toc__list" id="toc-list">
+      {
+        items.map((h) => (
+          <a href={`#${h.slug}`} class={`toc__item toc__item--h${h.depth}`} title={h.text}>
+            {h.text}
+          </a>
+        ))
+      }
+    </nav>
+    <div class="toc__progress" aria-hidden="true">
+      <span class="toc__progress-bar" id="toc-progress-bar"></span>
+    </div>
+    <div class="toc__meta">
+      <span id="toc-percent">0%</span>
+      <span class="toc__meta-label">阅读进度</span>
+    </div>
+  </div>
+</aside>

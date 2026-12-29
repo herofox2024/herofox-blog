@@ -1,0 +1,349 @@
+---
+import type { BlogPost } from '../utils';
+import { formatDate, getArchive, getPosts, getReadingStats, getTags } from '../utils';
+import BaseLayout from './BaseLayout.astro';
+import Comments from '../components/Comments.astro';
+import PostToc from '../components/PostToc.astro';
+import MusicWidget from '../components/MusicWidget.astro';
+import BannerWaves from '../components/BannerWaves.astro';
+import ProfileCard from '../components/ProfileCard.astro';
+import Announcement from '../components/Announcement.astro';
+import { musicEnabled } from '../config/music';
+import { render } from 'astro:content';
+
+interface Props {
+  post: BlogPost;
+}
+
+const { post } = Astro.props;
+const { Content, headings } = await render(post);
+const stats = getReadingStats(post.body);
+const [tags, archive, allPosts] = await Promise.all([getTags(), getArchive(), getPosts()]);
+const profileStats = {
+  posts: allPosts.length,
+  years: archive.length,
+  tags: tags.length,
+};
+---
+<BaseLayout title={post.data.title} description={post.data.description}>
+  <!-- 顶部阅读进度条 -->
+  <div class="reading-progress" aria-hidden="true">
+    <span class="reading-progress__bar" id="reading-progress-bar"></span>
+  </div>
+
+  <!-- 文章页 banner -->
+  <section class="banner banner--page">
+    <img class="banner__img" src="/images/banner/home.webp" alt="" />
+    <div class="banner__scrim" aria-hidden="true"></div>
+    <BannerWaves />
+    <div class="banner__copy">
+      <h1 class="post-head__title" data-pagefind-meta="title">{post.data.title}</h1>
+      <div class="post-head__meta">
+        <time datetime={post.data.pubDate.toISOString()}>
+          {formatDate(post.data.pubDate)}
+        </time>
+        <span class="post-head__stats">
+          约 {stats.words.toLocaleString('zh-CN')} 字 · 阅读约 {stats.minutes} 分钟
+        </span>
+        <span class="post-head__views" id="post-views" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span data-views-count>—</span>
+        </span>
+        {
+          post.data.updatedDate && (
+            <span>· 更新于 {formatDate(post.data.updatedDate)}</span>
+          )
+        }
+      </div>
+    </div>
+  </section>
+
+  <div class="post-shell">
+    <!-- 左栏：个人资料 + 公告 -->
+    <aside class="post-aside post-aside--left" aria-label="个人资料">
+      <ProfileCard posts={profileStats.posts} years={profileStats.years} tags={profileStats.tags} />
+      <Announcement />
+    </aside>
+
+    <div class="post-content" id="post-content" data-pagefind-body>
+      {/* 让标题 / 标签 / 摘要也能被搜到（不显示，只给搜索索引用） */}
+      <p class="sr-only">{post.data.title} {post.data.tags.join(' ')} {post.data.description}</p>
+      <Content />
+    </div>
+    <div class="post-aside" id="post-aside">
+      <PostToc headings={headings} />
+      {musicEnabled() && <MusicWidget />}
+    </div>
+  </div>
+
+  <nav class="post-nav">
+    <a href="/blog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m15 18-6-6 6-6" />
+      </svg>
+      返回文章列表
+    </a>
+  </nav>
+
+  <div class="post-comments">
+    <Comments path={`/blog/${post.id}`} />
+  </div>
+
+  <script is:inline>
+    (function () {
+      var content = document.getElementById('post-content');
+      if (!content) return;
+
+      /* ---------- 1. 目录条目已在构建期生成（见 PostToc），这里只收集标题用于高亮 ---------- */
+      var tocList = document.getElementById('toc-list');
+      var headings = Array.prototype.slice.call(content.querySelectorAll('h2, h3'));
+
+      /* ---------- 2. 阅读进度（顶栏细条 + 侧栏百分比） ---------- */
+      var topBar = document.getElementById('reading-progress-bar');
+      var tocPercent = document.getElementById('toc-percent');
+      var tocBar = document.getElementById('toc-progress-bar');
+
+      function scrollTop() {
+        return window.pageYOffset || document.documentElement.scrollTop || 0;
+      }
+      function updateProgress() {
+        var rect = content.getBoundingClientRect();
+        var total = rect.height + window.innerHeight;
+        var seen = window.innerHeight - rect.top;
+        var ratio = total > 0 ? seen / total : 0;
+        ratio = Math.max(0, Math.min(1, ratio));
+        var pct = Math.round(ratio * 100);
+        if (topBar) topBar.style.width = (pct) + '%';
+        if (tocPercent) tocPercent.textContent = pct + '%';
+        if (tocBar) tocBar.style.width = pct + '%';
+      }
+
+      /* ---------- 3. 目录高亮（当前正在读的标题） ---------- */
+      var tocItems = tocList ? Array.prototype.slice.call(tocList.querySelectorAll('.toc__item')) : [];
+
+      function updateActive() {
+        if (!tocItems.length) return;
+        var offset = 140; // 吸顶栏高度 + 呼吸空间
+        var activeId = null;
+        for (var i = 0; i < headings.length; i++) {
+          if (headings[i].getBoundingClientRect().top - offset <= 0) {
+            activeId = headings[i].id;
+          } else {
+            break;
+          }
+        }
+        tocItems.forEach(function (item) {
+          var on = activeId && item.getAttribute('href') === '#' + activeId;
+          item.classList.toggle('is-active', !!on);
+        });
+      }
+
+      /* ---------- 4. 滚动节流 & 平滑跳转 ---------- */
+      var ticking = false;
+      function onScroll() {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(function () {
+          updateProgress();
+          updateActive();
+          ticking = false;
+        });
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll);
+
+      // 点击目录：平滑滚动并给标题留出顶栏高度
+      if (tocList) {
+        tocList.addEventListener('click', function (e) {
+          var item = e.target.closest ? e.target.closest('.toc__item') : null;
+          if (!item) return;
+          var id = decodeURIComponent(item.getAttribute('href').slice(1));
+          var target = document.getElementById(id);
+          if (!target) return;
+          e.preventDefault();
+          var y = target.getBoundingClientRect().top + scrollTop() - 96;
+          window.scrollTo({ top: y, behavior: 'smooth' });
+          if (history.replaceState) history.replaceState(null, '', '#' + id);
+        });
+      }
+
+      /* ---------- 5. 剧透卡：点击反白遮罩后逐字显现 ---------- */
+      var spoilerCards = Array.prototype.slice.call(content.querySelectorAll('[data-spoiler]'));
+      var reduceMotion = false;
+      try {
+        reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch (e) {}
+
+      spoilerCards.forEach(function (card) {
+        var cover = card.querySelector('.spoiler__cover');
+        var body = card.querySelector('.spoiler__body');
+        var text = card.querySelector('.spoiler__text');
+        var skip = card.querySelector('.spoiler__skip');
+        if (!cover || !body || !text) return;
+
+        /* 统计可见字符数，用来决定逐字节奏；英文单词/数字在下面会整体显现 */
+        var total = 0;
+        var walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT, null);
+        var textNodes = [];
+        while (walker.nextNode()) textNodes.push(walker.currentNode);
+        textNodes.forEach(function (node) {
+          total += Array.from(node.nodeValue || '').filter(function (ch) {
+            return !/\s/.test(ch);
+          }).length;
+        });
+        /* 约 5.2 秒铺完整个 04 段落（约 9ms/字），短文本稍快，最长每字 11ms */
+        var step = Math.max(5, Math.min(11, 5200 / Math.max(1, total)));
+        var counter = 0;
+        textNodes.forEach(function (node) {
+          var value = node.nodeValue || '';
+          var frag = document.createDocumentFragment();
+          var word = '';
+          function flushWord() {
+            if (!word) return;
+            var span = document.createElement('span');
+            span.className = 'spoiler__ch';
+            span.textContent = word;
+            span.style.setProperty('--d', String(Math.round(counter * step)));
+            counter += word.length;
+            frag.appendChild(span);
+            word = '';
+          }
+          Array.from(value).forEach(function (ch) {
+            if (/\s/.test(ch)) {
+              flushWord();
+              frag.appendChild(document.createTextNode(ch));
+              return;
+            }
+            if (/[A-Za-z0-9]/.test(ch)) {
+              word += ch;
+              return;
+            }
+            flushWord();
+            var span = document.createElement('span');
+            span.className = 'spoiler__ch';
+            span.textContent = ch;
+            span.style.setProperty('--d', String(Math.round(counter * step)));
+            counter += 1;
+            frag.appendChild(span);
+          });
+          flushWord();
+          node.parentNode.replaceChild(frag, node);
+        });
+
+        card.classList.add('has-reveal');
+        var maxDelay = Math.max(0, counter - 1) * step;
+        var state = 'closed';
+        var timers = [];
+
+        /* JS 可用时，揭晓前把正文从辅助技术树和 Tab 顺序里摘掉，避免被提前读到 */
+        body.setAttribute('inert', '');
+        body.setAttribute('aria-hidden', 'true');
+
+        function clearTimers() {
+          timers.forEach(clearTimeout);
+          timers = [];
+        }
+
+        function finish() {
+          clearTimers();
+          state = 'done';
+          card.classList.add('is-done');
+          body.setAttribute('aria-busy', 'false');
+        }
+
+        function reveal(instant) {
+          if (state !== 'closed') return;
+          state = 'opening';
+          cover.setAttribute('aria-expanded', 'true');
+          var immediate = instant || reduceMotion;
+          body.setAttribute('aria-busy', immediate ? 'false' : 'true');
+
+          var swap = function () {
+            if (immediate) card.classList.add('is-instant');
+            card.classList.add('is-open');
+            body.removeAttribute('inert');
+            body.removeAttribute('aria-hidden');
+            /* 下一帧再触发逐字显现，确保初始透明度已生效 */
+            window.requestAnimationFrame(function () {
+              card.classList.add('is-revealed');
+              if (immediate) {
+                finish();
+              } else {
+                timers.push(setTimeout(finish, maxDelay + 650));
+              }
+            });
+          };
+
+          card.classList.add('is-unsealing');
+          if (immediate) {
+            swap();
+          } else {
+            timers.push(setTimeout(swap, 300));
+          }
+        }
+
+        cover.addEventListener('click', function () {
+          reveal(false);
+        });
+
+        if (skip) {
+          skip.addEventListener('click', function () {
+            clearTimers();
+            var now = function () {
+              card.classList.add('is-instant');
+              card.classList.add('is-open');
+              card.classList.add('is-revealed');
+              body.removeAttribute('inert');
+              body.removeAttribute('aria-hidden');
+              finish();
+            };
+            if (state === 'closed') {
+              state = 'opening';
+              cover.setAttribute('aria-expanded', 'true');
+              now();
+            } else if (state === 'opening') {
+              timers.push(setTimeout(now, 20));
+            } else {
+              now();
+            }
+          });
+        }
+      });
+
+      updateProgress();
+      updateActive();
+
+      /* ---------- 6. 文章浏览量（眼睛图标 + 次数） ---------- */
+      var viewsEl = document.getElementById('post-views');
+      if (viewsEl) {
+        var paint = function (d) {
+          var n = Number(d.views || 0);
+          var span = viewsEl.querySelector('[data-views-count]');
+          if (span) span.textContent = n > 0 ? n.toLocaleString('zh-CN') : '0';
+          viewsEl.hidden = false;
+          viewsEl.title = '本文浏览量：' + n + ' 次 · ' + (d.visitors || 0) + ' 位访客';
+        };
+        var load = function (retry) {
+          fetch('/api/stats/article?path=' + encodeURIComponent(location.pathname))
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+              if (!d || typeof d.views !== 'number') return;
+              // 本次访问可能刚写进数据库、读还没跟上，读到 0 时补一次
+              if (d.views === 0 && retry) {
+                setTimeout(function () { load(false); }, 800);
+                return;
+              }
+              paint(d);
+            })
+            .catch(function () { /* 统计服务不可用时保持隐藏 */ });
+        };
+        load(true);
+      }
+    })();
+  </script>
+</BaseLayout>

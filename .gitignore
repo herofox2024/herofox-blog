@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.astro/
+.wrangler/
+.env
+.DS_Store
+*.log
+
+# Python 脚本缓存
+__pycache__/
+*.pyc
+
+# 本地测试用 Cloudflare 配置（含数据库 id，不提交）
+wrangler.toml
+wrangler.local.toml

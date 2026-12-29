@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Luquiesceneの小屋",
+    "url": "https://www.luq-blog.xyz",
+    "description": "本站设计风格的参考来源。",
+    "category": "博客"
+  },
+  {
+    "name": "示例友链 A",
+    "url": "https://example.com",
+    "description": "把这条换成你朋友的站点吧，编辑 src/data/friends.json 即可。",
+    "category": "示例"
+  },
+  {
+    "name": "示例友链 B",
+    "url": "https://example.org",
+    "description": "支持名称、网址、简介、分类，还可以指定头像图片。",
+    "category": "示例"
+  }
+]

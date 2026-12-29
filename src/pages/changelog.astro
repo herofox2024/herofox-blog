@@ -1,0 +1,63 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageBanner from '../components/PageBanner.astro';
+import ContentLayout from '../components/ContentLayout.astro';
+import changelog from '../changelog.json';
+
+interface Release {
+  version: string;
+  date: string;
+  changes: string[];
+}
+
+const releases = changelog.releases as Release[];
+
+/** 按关键词自动匹配图标（与 changelog 的书写约定一致） */
+function matchIcon(text: string): string {
+  if (/新增|添加|支持|上线/.test(text)) return '✨';
+  if (/修复|解决|修正/.test(text)) return '🐛';
+  if (/重设计|美化|样式|视觉/.test(text)) return '🎨';
+  if (/重构|迁移|替换/.test(text)) return '♻️';
+  if (/优化|调整|改进/.test(text)) return '⚡';
+  return '•';
+}
+
+const LEADING_EMOJI = /^[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\u{FE0F}]\s*/u;
+
+function formatChange(text: string) {
+  const body = text.replace(LEADING_EMOJI, '').trim();
+  return { icon: matchIcon(body), body };
+}
+---
+<BaseLayout title="版本日志" description="本站每一次更新的记录">
+  <PageBanner title="版本日志" desc={`共 ${releases.length} 个版本，最新在最前面。`} />
+
+  <ContentLayout>
+    <div class="timeline">
+    {
+      releases.map((release, i) => (
+        <article class="release">
+          <div class="release__head">
+            <span class="release__version">{release.version}</span>
+            <time class="release__date">{release.date}</time>
+            {i === 0 && <span class="release__badge">最新</span>}
+          </div>
+          <ul class="release__changes">
+            {
+              release.changes.map((change) => {
+                const { icon, body } = formatChange(change);
+                return (
+                  <li class="change">
+                    <span class="change__icon" aria-hidden="true">{icon}</span>
+                    <span class="change__body">{body}</span>
+                  </li>
+                );
+              })
+            }
+          </ul>
+        </article>
+      ))
+    }
+    </div>
+  </ContentLayout>
+</BaseLayout>

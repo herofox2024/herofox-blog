@@ -1,0 +1,151 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageBanner from '../components/PageBanner.astro';
+import ContentLayout from '../components/ContentLayout.astro';
+import friends from '../data/friends.json';
+
+interface Friend {
+  name: string;
+  url: string;
+  description?: string;
+  category?: string;
+  avatar?: string;
+}
+
+const list = friends as Friend[];
+const categories = ['全部', ...Array.from(new Set(list.map((f) => f.category || '其他')))];
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+function initialOf(name: string): string {
+  return name.trim().charAt(0).toUpperCase() || '?';
+}
+
+function hueOf(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+  return h;
+}
+---
+<BaseLayout title="友链" description="友情链接">
+  <PageBanner title="友链" desc="欢迎交换友链，申请方式见「关于」页。" />
+
+  <ContentLayout>
+    <div class="m3-card widget">
+      <div class="moment-tools">
+        <label class="moment-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+          </svg>
+          <input id="friend-search" type="search" placeholder="搜索友链…" aria-label="搜索友链" />
+        </label>
+        <div class="moment-chips" id="friend-chips" role="tablist" aria-label="友链分类">
+          {
+            categories.map((cat, i) => (
+              <button
+                type="button"
+                class="chip chip--filter"
+                data-category={cat}
+                aria-pressed={i === 0 ? 'true' : 'false'}
+              >
+                {cat}
+              </button>
+            ))
+          }
+        </div>
+        <div class="moment-count" id="friend-count">共 {list.length} 个友链</div>
+      </div>
+
+      <div class="friend-grid" id="friend-grid">
+        {
+          list.map((f) => {
+            const host = hostOf(f.url);
+            return (
+              <a
+                class="friend-card m3-card m3-card--hoverable"
+                href={f.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-category={f.category || '其他'}
+                title={f.description || f.name}
+              >
+                <div class="friend-card__avatar" aria-hidden="true">
+                  {f.avatar ? (
+                    <img src={f.avatar} width="48" height="48" alt="" loading="lazy" />
+                  ) : (
+                    <span style={`background:hsl(${hueOf(f.name)} 55% 42%)`}>{initialOf(f.name)}</span>
+                  )}
+                </div>
+                <div class="friend-card__info">
+                  <div class="friend-card__name">
+                    {f.name}
+                    <svg class="friend-card__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M7 17 17 7"></path>
+                      <path d="M7 7h10v10"></path>
+                    </svg>
+                  </div>
+                  <div class="friend-card__host">{host}</div>
+                  {f.description && <p class="friend-card__desc">{f.description}</p>}
+                  <span class="tag friend-card__tag">{f.category || '其他'}</span>
+                </div>
+              </a>
+            );
+          })
+        }
+      </div>
+      <p class="comments__empty" id="friend-empty" hidden>没有找到符合条件的友链。</p>
+
+      <div class="friend-apply">
+        <h2 class="widget__title">申请友链</h2>
+        <p>
+          在评论区留言，或发邮件到
+          {' '}<a href="mailto:42845734@qq.com">42845734@qq.com</a>{' '}
+          ，附上站点名称、网址和一句话简介即可。
+        </p>
+      </div>
+    </div>
+  </ContentLayout>
+
+  <script>
+    (function () {
+      var grid = document.getElementById('friend-grid');
+      if (!grid) return;
+      var cards = Array.prototype.slice.call(grid.querySelectorAll('.friend-card'));
+      var chips = Array.prototype.slice.call(document.querySelectorAll('#friend-chips .chip'));
+      var search = document.getElementById('friend-search');
+      var countEl = document.getElementById('friend-count');
+      var emptyEl = document.getElementById('friend-empty');
+      var active = '全部';
+
+      function apply() {
+        var q = (search && search.value || '').trim().toLowerCase();
+        var shown = 0;
+        cards.forEach(function (c) {
+          var okCat = active === '全部' || c.dataset.category === active;
+          var okQ = !q || (c.textContent || '').toLowerCase().indexOf(q) !== -1;
+          var ok = okCat && okQ;
+          c.hidden = !ok;
+          if (ok) shown++;
+        });
+        if (countEl) countEl.textContent = '共 ' + shown + ' 个友链';
+        if (emptyEl) emptyEl.hidden = shown !== 0;
+      }
+
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          active = chip.dataset.category || '全部';
+          chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
+          apply();
+        });
+      });
+      if (search) search.addEventListener('input', apply);
+    })();
+  </script>
+</BaseLayout>

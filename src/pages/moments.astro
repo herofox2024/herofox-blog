@@ -1,0 +1,122 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageBanner from '../components/PageBanner.astro';
+import ContentLayout from '../components/ContentLayout.astro';
+import moments from '../data/moments.json';
+
+interface Moment {
+  id: string;
+  date: string;
+  category: string;
+  content: string;
+  mood?: string;
+}
+
+const items = (moments as Moment[]).slice().sort(
+  (a, b) => new Date(b.date).valueOf() - new Date(a.date).valueOf()
+);
+const categories = ['全部', ...Array.from(new Set(items.map((m) => m.category)))];
+const latestYear = items.length ? new Date(items[0].date).getFullYear() : new Date().getFullYear();
+---
+<BaseLayout title="动态" description="随手记录的碎碎念——生活、折腾与一切小确幸。">
+  <PageBanner title="动态" desc="随手记录的碎碎念 —— 生活、折腾与一切小确幸。" />
+
+  <ContentLayout>
+    <div class="m3-card widget">
+      <div class="moment-tools">
+        <label class="moment-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+          </svg>
+          <input id="moment-search" type="search" placeholder="搜索动态内容…" aria-label="搜索动态" />
+        </label>
+        <div class="moment-chips" id="moment-chips" role="tablist" aria-label="动态分类">
+          {
+            categories.map((cat, i) => (
+              <button
+                type="button"
+                class="chip chip--filter"
+                data-category={cat}
+                aria-pressed={i === 0 ? 'true' : 'false'}
+              >
+                {cat}
+              </button>
+            ))
+          }
+        </div>
+        <div class="moment-count" id="moment-count">共 {items.length} 条动态</div>
+      </div>
+
+      <div class="moment-list" id="moment-list">
+        {
+          items.map((m) => (
+            <article class="moment-card" data-category={m.category}>
+              <div class="moment-card__avatar" aria-hidden="true">
+                <img src="/images/avatar-256.webp" width="40" height="40" alt="" loading="lazy" />
+              </div>
+              <div class="moment-card__body">
+                <div class="moment-card__meta">
+                  <span class="moment-card__name">Herofox</span>
+                  <time datetime={m.date}>
+                    {new Date(m.date).toLocaleString('zh-CN', {
+                      year: 'numeric',
+                      month: '2-digit',
+                      day: '2-digit',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: false,
+                    })}
+                  </time>
+                  <span class="moment-card__cat">#{m.category}</span>
+                </div>
+                <p class="moment-card__text">
+                  {m.mood && <span class="moment-card__mood" aria-hidden="true">{m.mood} </span>}
+                  {m.content}
+                </p>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+      <p class="comments__empty" id="moment-empty" hidden>没有找到符合条件的动态。</p>
+      <p class="moment-footer">© {latestYear} Herofox · 共 {items.length} 条动态</p>
+    </div>
+  </ContentLayout>
+
+  <script>
+    (function () {
+      var list = document.getElementById('moment-list');
+      if (!list) return;
+      var cards = Array.prototype.slice.call(list.querySelectorAll('.moment-card'));
+      var chips = Array.prototype.slice.call(document.querySelectorAll('#moment-chips .chip'));
+      var search = document.getElementById('moment-search');
+      var countEl = document.getElementById('moment-count');
+      var emptyEl = document.getElementById('moment-empty');
+      var active = '全部';
+
+      function apply() {
+        var q = (search && search.value || '').trim().toLowerCase();
+        var shown = 0;
+        cards.forEach(function (c) {
+          var okCat = active === '全部' || c.dataset.category === active;
+          var okQ = !q || (c.textContent || '').toLowerCase().indexOf(q) !== -1;
+          var ok = okCat && okQ;
+          c.hidden = !ok;
+          if (ok) shown++;
+        });
+        if (countEl) countEl.textContent = '共 ' + shown + ' 条动态';
+        if (emptyEl) emptyEl.hidden = shown !== 0;
+      }
+
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          active = chip.dataset.category || '全部';
+          chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
+          apply();
+        });
+      });
+      if (search) search.addEventListener('input', apply);
+    })();
+  </script>
+</BaseLayout>

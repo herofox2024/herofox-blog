@@ -1,0 +1,127 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageBanner from '../components/PageBanner.astro';
+import ContentLayout from '../components/ContentLayout.astro';
+---
+<BaseLayout title="统计" description="本站访问统计">
+  <PageBanner title="统计" desc="看看这个小站被大家访问了多少次。" />
+
+  <ContentLayout>
+    <div class="stats-summary">
+      <div class="stat-tile">
+        <div class="stat-tile__label">总访问量</div>
+        <div class="stat-tile__value" id="stat-total-views">—</div>
+        <div class="stat-tile__hint">页面浏览（PV）</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-tile__label">访客数</div>
+        <div class="stat-tile__value" id="stat-total-visitors">—</div>
+        <div class="stat-tile__hint">独立访客（UV）</div>
+      </div>
+      <div class="stat-tile">
+        <div class="stat-tile__label">今日访问</div>
+        <div class="stat-tile__value" id="stat-today-views">—</div>
+        <div class="stat-tile__hint">今日 PV / 今日 UV</div>
+      </div>
+    </div>
+
+    <div class="stats-chart">
+      <div class="stats-chart__head">
+        <h2 class="stats-chart__title">最近 14 天访问趋势</h2>
+        <span class="stats-chart__hint" id="stats-range-hint"></span>
+      </div>
+      <div id="stats-chart-wrap" aria-live="polite">
+        <p class="stats-empty">加载中…</p>
+      </div>
+    </div>
+
+    <p class="stats-note">
+      统计说明：由站点自己的 Cloudflare Pages Functions 记录页面访问（PV/UV），
+      数据存在 Cloudflare D1，不依赖第三方统计脚本；访客标识为 IP + 浏览器指纹的每日哈希，不保存原始 IP。
+      统计数据约每分钟更新一次，仅供了解网站热度参考。
+    </p>
+  </ContentLayout>
+
+  <script>
+    (function () {
+      var fmt = function (n) { return Number(n || 0).toLocaleString('zh-CN'); };
+
+      function renderChart(days) {
+        var wrap = document.getElementById('stats-chart-wrap');
+        if (!wrap) return;
+        if (!days || !days.length) {
+          wrap.innerHTML = '<p class="stats-empty">暂无访问数据</p>';
+          return;
+        }
+        var max = Math.max.apply(null, days.map(function (d) { return d.views; })) || 1;
+        var W = 640, H = 240, padL = 34, padR = 10, padT = 12, padB = 26;
+        var innerW = W - padL - padR, innerH = H - padT - padB;
+        var n = days.length;
+        var bw = Math.max(6, Math.min(28, innerW / n - 6));
+        var svg = '<svg class="stats-chart__svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="最近访问趋势柱状图">';
+        // 基线
+        svg += '<line class="axis" x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '"/>';
+        // 最大刻度
+        svg += '<text class="label" x="' + (padL - 6) + '" y="' + (padT + 4) + '" text-anchor="end">' + fmt(max) + '</text>';
+        svg += '<text class="label" x="' + (padL - 6) + '" y="' + (H - padB + 4) + '" text-anchor="end">0</text>';
+        days.forEach(function (d, i) {
+          var x = padL + i * (innerW / n) + (innerW / n - bw) / 2;
+          var h = Math.round((d.views / max) * innerH);
+          var y = H - padB - h;
+          svg += '<rect class="bar" x="' + x.toFixed(1) + '" y="' + y + '" width="' + bw.toFixed(1) + '" height="' + Math.max(h, 1) + '" rx="3"><title>' + d.date + '：' + d.views + ' 次访问，' + d.visitors + ' 位访客</title></rect>';
+          if (n <= 8 || i % 2 === (n - 1) % 2) {
+            svg += '<text class="label" x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + d.date.slice(5) + '</text>';
+          }
+        });
+        svg += '</svg>';
+        wrap.innerHTML = svg;
+      }
+
+      /* 失败时给出可点击的重试入口，避免整块空白让人以为功能没了 */
+      function showError(e) {
+        var msg = '统计暂时不可用（' + String((e && e.message) || e || '未知错误') + '）';
+        var el = document.getElementById('stats-chart-wrap');
+        if (!el) return;
+        el.textContent = '';
+        var p = document.createElement('p');
+        p.className = 'stats-empty';
+        p.textContent = msg + ' — ';
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'stats-retry';
+        btn.textContent = '点击重试';
+        btn.addEventListener('click', function () { load(); });
+        p.appendChild(btn);
+        el.appendChild(p);
+      }
+
+      var tried = 0;
+      function load() {
+        fetch('/api/stats', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d.error) throw new Error(d.error);
+            document.getElementById('stat-total-views').textContent = fmt(d.totalViews);
+            document.getElementById('stat-total-visitors').textContent = fmt(d.totalVisitors);
+            document.getElementById('stat-today-views').textContent = fmt(d.todayViews) + ' / ' + fmt(d.todayVisitors);
+            var hint = document.getElementById('stats-range-hint');
+            if (hint && d.days && d.days.length) {
+              hint.textContent = d.days[0].date.slice(5) + ' ~ ' + d.days[d.days.length - 1].date.slice(5);
+            }
+            renderChart(d.days);
+          })
+          .catch(function (e) {
+            // 网络抖动时自动补一次，仍失败再显示重试入口
+            if (tried < 1) {
+              tried++;
+              setTimeout(load, 1200);
+              return;
+            }
+            showError(e);
+          });
+      }
+
+      load();
+    })();
+  </script>
+</BaseLayout>

@@ -1,0 +1,35 @@
+---
+/**
+ * 三栏页面骨架
+ *
+ * 左栏：个人资料 + 公告
+ * 中栏：页面内容（通过默认 slot 传入）
+ * 右栏：音乐 + 统计 + 标签
+ *
+ * 首页、文章页、以及所有导航页（文章列表 / 归档 / 标签 / 动态 / 友链 /
+ * 统计 / 更新日志 / 关于）都用它，保证整站布局一致。
+ *
+ * 用法：
+ *   <ContentLayout>
+ *     <div class="m3-card">...</div>
+ *   </ContentLayout>
+ */
+import ProfileCard from './ProfileCard.astro';
+import Announcement from './Announcement.astro';
+import SidebarWidgets from './SidebarWidgets.astro';
+import { getArchive, getPosts, getTags } from '../utils';
+
+const [posts, archive, tags] = await Promise.all([getPosts(), getArchive(), getTags()]);
+---
+<div class="container layout">
+  <aside class="sidebar sidebar--left" aria-label="个人资料">
+    <ProfileCard posts={posts.length} years={archive.length} tags={tags.length} />
+    <Announcement />
+  </aside>
+
+  <div class="layout__main">
+    <slot />
+  </div>
+
+  <SidebarWidgets />
+</div>
