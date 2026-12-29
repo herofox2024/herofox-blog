@@ -113,10 +113,13 @@ npm run build
 
 ```bash
 npm run build
-npx wrangler pages deploy dist --project-name=herofox-blog
+npx wrangler pages deploy dist --project-name=herofox-blog --branch=production
 ```
 
 第一次执行会打开浏览器登录 Cloudflare 授权。
+
+> `--branch=production` 不能省：这个项目的生产分支叫 `production`。
+> 不加的话 wrangler 会取当前 git 分支名（`main`），部署进 Preview 环境，线上不会更新。
 
 **方式三：一键脚本**（构建 + 部署 + 邮件通知）
 

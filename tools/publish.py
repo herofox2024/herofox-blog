@@ -6,8 +6,13 @@
 
 流程：
     1. npm run build
-    2. npx wrangler pages deploy dist --project-name=herofox-blog
+    2. npx wrangler pages deploy dist --project-name=herofox-blog --branch=production
     3. 部署成功 → 发邮件；失败 → 不发，直接报错退出
+
+注意：
+    Cloudflare 这个项目的生产分支叫 production（不是 main）。
+    不加 --branch 时 wrangler 会取当前 git 分支名（main），
+    部署会落进 Preview 环境，线上站点不会更新。
 """
 import argparse
 import subprocess
@@ -45,6 +50,8 @@ def main() -> None:
     code = run([
         "npx", "--yes", "wrangler", "pages", "deploy", "dist",
         "--project-name=herofox-blog",
+        # 必须显式指定生产分支，否则会部署到 Preview 环境
+        "--branch=production",
     ])
     if code != 0:
         sys.exit("部署失败，已中止（未发送邮件）")

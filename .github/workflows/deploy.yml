@@ -26,4 +26,6 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=herofox-blog
+          # 生产分支叫 production。不加 --branch 时 wrangler 会取触发分支名（main），
+          # 部署会落进 Preview 环境，线上站点不会更新。
+          command: pages deploy dist --project-name=herofox-blog --branch production

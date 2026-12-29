@@ -66,7 +66,42 @@ GitHub 仓库 → **Actions** 标签 → 左侧选 `Deploy to Cloudflare Pages` 
 
 ## 五、注意事项
 
-### 0. 已踩过的坑：不要加 `paths-ignore`
+### 0. 已踩过的坑
+
+#### 坑一：生产分支叫 `production`，不是 `main`
+
+这个 Cloudflare Pages 项目的**生产分支是 `production`**（控制台 → Pages 项目 → 设置 → 生产分支）。
+
+`wrangler pages deploy` 不加 `--branch` 时，会取**当前 git 分支名**。所以在本机 `main` 分支上
+直接跑，部署会落进 **Preview 环境**——命令照样提示「部署成功」，预览地址也能打开，
+但 `https://herofox-blog.pages.dev` 一个字都没变。
+
+现象很好认：线上 404，但 `https://<哈希>.herofox-blog.pages.dev` 能打开。
+
+排查命令：
+
+```bash
+npx wrangler pages deployment list --project-name=herofox-blog
+```
+
+看 `Environment` 列：`Production` 才是线上，`Preview` 只是预览。
+
+**结论：所有部署命令都显式加 `--branch production`。**
+
+```bash
+# 本地
+npx wrangler pages deploy dist --project-name=herofox-blog --branch production
+
+# CI（workflow 里）
+command: pages deploy dist --project-name=herofox-blog --branch production
+```
+
+`tools/publish.py` 已经带上了这个参数。
+
+> 另一个思路：去 Cloudflare 控制台把项目的生产分支改成 `main`，
+> 这样就不需要 `--branch` 了。但改了之后所有脚本里的参数要跟着去掉，别混着用。
+
+#### 坑二：不要加 `paths-ignore`
 
 第一版 workflow 里写了 `paths-ignore: ['**.md', 'docs/**', '.github/**']`，结果**一次都没触发**。
 
@@ -84,26 +119,16 @@ GitHub 仓库 → **Actions** 标签 → 左侧选 `Deploy to Cloudflare Pages` 
 - **继续用本地发布**：改文章时还是跑 `python tools/publish.py`，它既部署又发邮件
 - **把 SMTP 配置也放进 Secrets**：加 `BLOG_SMTP_HOST` / `BLOG_SMTP_PORT` / `BLOG_SMTP_USER` / `BLOG_SMTP_PASS` / `BLOG_NOTIFY_TO` 五个 secret，再在 workflow 里加一步 Python 发信
 
-### 2. 哪些文件变更会触发部署
-
-workflow 里配了 `paths-ignore`，以下改动**不会**触发：
-
-- `**.md`（文档）
-- `docs/**`
-- `.github/**`
-
-也就是说只改 README 或文档不会重新部署，省时间。
-
-### 3. 本地部署仍然可用
+### 2. 本地部署仍然可用
 
 ```bash
 npm run build
-npx wrangler pages deploy dist --project-name=herofox-blog
+npx wrangler pages deploy dist --project-name=herofox-blog --branch production
 ```
 
 两种方式互不影响，最后部署的覆盖先部署的。
 
-### 4. 冲突注意
+### 3. 冲突注意
 
 如果 CI 和本地同时部署，后完成的会覆盖先完成的。建议：
 
@@ -128,4 +153,13 @@ GitHub 仓库 → **Actions** → 点失败的那次运行 → 看红色步骤�
 
 ### 部署成功但线上没变化
 
-Cloudflare 边缘缓存约 1 分钟刷新。还不行就强制刷新（`Ctrl + F5`）。
+先确认部署进的是哪个环境（十有八九是落进 Preview 了，见「坑一」）：
+
+```bash
+npx wrangler pages deployment list --project-name=herofox-blog
+```
+
+`Environment` 列是 `Preview` 就说明命令少了 `--branch production`。
+
+确认是 `Production` 之后，再等 Cloudflare 边缘缓存刷新（约 1 分钟），
+还不行就强制刷新（`Ctrl + F5`）。
