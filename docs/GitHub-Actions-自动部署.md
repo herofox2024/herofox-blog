@@ -66,6 +66,15 @@ GitHub 仓库 → **Actions** 标签 → 左侧选 `Deploy to Cloudflare Pages` 
 
 ## 五、注意事项
 
+### 0. 已踩过的坑：不要加 `paths-ignore`
+
+第一版 workflow 里写了 `paths-ignore: ['**.md', 'docs/**', '.github/**']`，结果**一次都没触发**。
+
+原因不明（可能是 `**.md` 这个 glob 不被接受，或 `.github/**` 把自己排除了），
+但现象是 GitHub 能识别 workflow（state=active），推送后却完全没有运行记录。
+
+现在用的是最简配置，只有 `push` + `workflow_dispatch`，稳定可用。
+
 ### 1. 部署后邮件通知不会自动发
 
 `publish.py` 会读 `.env` 里的 SMTP 配置发邮件，但 `.env` 不在仓库里，CI 环境没有。
