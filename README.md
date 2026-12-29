@@ -104,6 +104,13 @@ npm run build
 
 ## 部署
 
+**方式一：GitHub Actions 自动部署**（推荐）
+
+推送到 `main` 分支自动构建并部署，无需本地操作。配置步骤见
+[docs/GitHub-Actions-自动部署.md](docs/GitHub-Actions-自动部署.md)。
+
+**方式二：本地手动部署**
+
 ```bash
 npm run build
 npx wrangler pages deploy dist --project-name=herofox-blog
@@ -111,7 +118,7 @@ npx wrangler pages deploy dist --project-name=herofox-blog
 
 第一次执行会打开浏览器登录 Cloudflare 授权。
 
-或者用一键脚本（构建 + 部署 + 邮件通知）：
+**方式三：一键脚本**（构建 + 部署 + 邮件通知）
 
 ```bash
 python tools/publish.py --title "文章标题" --path "/blog/xxx"
@@ -139,6 +146,7 @@ python tools/publish.py --title "文章标题" --path "/blog/xxx"
 | [发布文章流程](docs/发布文章流程.md) | 自己写文章 / 豆瓣导入 / 部署流程 |
 | [后台管理](docs/后台管理.md) | 评论管理、歌单管理、接口一览 |
 | [迁移到另一台电脑](docs/迁移到另一台电脑.md) | 换电脑的完整步骤 |
+| [GitHub Actions 自动部署](docs/GitHub-Actions-自动部署.md) | CI/CD 配置、Token 申请、排查 |
 
 ---
 
