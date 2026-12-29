@@ -1,53 +1,29 @@
-name: Deploy to Cloudflare Pages
+name: Deploy
 
 on:
-  # 推送到 main 分支时自动部署
   push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - '.github/**'
-  # 允许手动触发
+    branches:
+      - main
   workflow_dispatch:
-
-# 同一分支只保留一次运行，避免连续推送时重复部署
-concurrency:
-  group: pages-deploy-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
 
 jobs:
   deploy:
-    name: Build & Deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
     steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: 设置 Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: 'npm'
 
-      - name: 安装依赖
-        run: npm ci
+      - run: npm ci
 
-      - name: 构建
-        run: npm run build
+      - run: npm run build
 
-      - name: 部署到 Cloudflare Pages
+      - name: Deploy
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=herofox-blog --branch main
-
-      - name: 部署完成
-        if: success()
-        run: echo "✅ 已部署到 https://herofox-blog.pages.dev"
+          command: pages deploy dist --project-name=herofox-blog
