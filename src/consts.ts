@@ -1,3 +1,4 @@
+/* CI 部署触发：修改此文件会触发 GitHub Actions 自动部署 */
 export const SITE_TITLE = 'Herofox Blog';
 export const SITE_DESCRIPTION = '看书、玩游戏，分享工作生活的小窝';
 export const SITE_AUTHOR = 'Herofox';
