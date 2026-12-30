@@ -20,7 +20,8 @@ export default defineConfig({
       updateHead: true,
       reloadScripts: true,
       // 后台页面有自己的脚本，交给整页加载更稳
-      ignore: ['/admin'],
+      // 年终信是独立单页（自带 html/head/body），不能被 Swup 换 <main>
+      ignore: ['/admin', '/letter-2026'],
     }),
   ],
 });
