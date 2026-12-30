@@ -1371,6 +1371,37 @@ a.stats-row__label:hover {
   object-fit: contain;
 }
 
+/* 书评 / 书影类文章专用：单张大图 + 两列网格
+   普通文章不受影响，需要时在正文里这样写：
+   单张：<img class="book-hero" src="..." alt="...">
+   成组：<div class="book-grid"><img ...><img ...></div>
+   竖版实拍图比横版图窄，所以单独放宽高度、收窄宽度，
+   避免被 .post-content img 的 36rem / 32rem 压成小缩略图。 */
+.post-content img.book-hero {
+  max-width: min(100%, 18rem);
+  max-height: 36rem;
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  max-width: 30rem;
+  margin: 1.6em auto;
+  align-items: start;
+}
+
+.book-grid img {
+  width: 100%;
+  height: auto;
+  /* 网格里由列宽决定大小，清掉上面的单独限制 */
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+}
+
 .post-content a {
   color: var(--primary);
   text-decoration: underline;
