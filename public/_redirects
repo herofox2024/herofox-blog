@@ -1,0 +1,7 @@
+# Cloudflare Pages 重定向规则
+# https://developers.cloudflare.com/pages/configuring/deployment-configuration-file/
+
+# 文章改名：《2026年度TOP10书单》的发布日期从 12-30 改成 12-31，
+# 文件名跟着改，旧地址 301 到新地址，保住已经分享出去的链接
+/blog/2026-12-30-mystery03/ /blog/2026-12-31-mystery03/ 301
+/blog/2026-12-30-mystery03 /blog/2026-12-31-mystery03 301

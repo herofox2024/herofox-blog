@@ -1402,6 +1402,14 @@ a.stats-row__label:hover {
   box-shadow: var(--shadow-1);
 }
 
+/* 长图 / 海报（豆瓣年度报告那种，宽高比接近 1:4.6）
+   竖得太厉害，套默认规则会被压成 112px 宽的一条细缝，
+   所以用宽度定尺寸、不限制高度。点开放大看细节。 */
+.post-content img.poster {
+  max-width: min(100%, 19rem);
+  max-height: none;
+}
+
 .post-content a {
   color: var(--primary);
   text-decoration: underline;
