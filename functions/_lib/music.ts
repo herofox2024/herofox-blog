@@ -25,7 +25,8 @@ export interface MusicPlaylistInput {
 export class ValidationError extends Error {}
 
 const SERVERS = ['netease', 'tencent', 'kugou', 'xiami', 'baidu'];
-const TYPES = ['playlist', 'song', 'album', 'artist'];
+// radio 是播客 / 电台，由 /api/music/radio 单独代理（Meting 不支持）
+const TYPES = ['playlist', 'song', 'album', 'artist', 'radio'];
 
 // 首次访问时自动建表（幂等），避免依赖部署流程先手动执行 schema.sql
 let schemaPromise: Promise<unknown> | null = null;

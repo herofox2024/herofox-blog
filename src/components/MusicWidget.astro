@@ -23,6 +23,7 @@ const playlistId = (Astro.props.id ?? MUSIC_CONFIG.id).trim();
   data-music-server={MUSIC_CONFIG.server}
   data-music-type={MUSIC_CONFIG.type}
   data-music-default-volume={MUSIC_CONFIG.defaultVolume}
+  data-music-radio-limit={MUSIC_CONFIG.radioLimit}
   aria-label="音乐播放器"
 >
   <div class="music__head">
@@ -145,7 +146,8 @@ const playlistId = (Astro.props.id ?? MUSIC_CONFIG.id).trim();
       type: widget.getAttribute('data-music-type') || 'playlist',
       id: widget.getAttribute('data-music-id') || '',
       api: 'https://api.injahow.cn/meting/?server=:server&type=:type&id=:id&r=:r',
-      defaultVolume: parseFloat(widget.getAttribute('data-music-default-volume')) || 0.7
+      defaultVolume: parseFloat(widget.getAttribute('data-music-default-volume')) || 0.7,
+      radioLimit: parseInt(widget.getAttribute('data-music-radio-limit'), 10) || 10
     };
     var VOL_KEY = 'herofox-music-volume';
     var COLLAPSE_KEY = 'herofox-music-collapsed';
@@ -190,6 +192,12 @@ const playlistId = (Astro.props.id ?? MUSIC_CONFIG.id).trim();
     }
 
     function buildUrl(server, type, id) {
+      /* 播客 / 电台走自家代理：
+         Meting 不认电台（当歌单传返回 error），
+         而网易云又不给 CORS 头，浏览器直连会被拦。 */
+      if (type === 'radio') {
+        return '/api/music/radio?id=' + encodeURIComponent(id) + '&limit=' + MUSIC_CONFIG.radioLimit;
+      }
       return MUSIC_CONFIG.api
         .replace(':server', encodeURIComponent(server))
         .replace(':type', encodeURIComponent(type))

@@ -65,6 +65,7 @@ import PageBanner from '../../components/PageBanner.astro';
             <option value="song">单曲</option>
             <option value="album">专辑</option>
             <option value="artist">歌手</option>
+            <option value="radio">播客 / 电台</option>
           </select>
         </label>
       </div>
@@ -119,12 +120,16 @@ import PageBanner from '../../components/PageBanner.astro';
        * 从链接里解析出平台与 ID。
        * 支持整条链接、裸 ID、以及带多余参数的链接。
        */
-      function parseLink(text: string): { server: string | null; id: string } | null {
+      function parseLink(text: string): { server: string | null; id: string; type?: string } | null {
         const raw = String(text || '').trim();
         if (!raw) return null;
 
+        // 网易云：/radio?id=xxx 是播客（电台），要单独认出来
+        let m = raw.match(/163\.com[^\s]*?\/radio\b[^\s]*?[?&#]id=(\d+)/i);
+        if (m) return { server: 'netease', id: m[1], type: 'radio' };
+
         // 网易云：/playlist?id=xxx、/song?id=xxx、/album?id=xxx
-        let m = raw.match(/music\.163\.com[^\s]*?[?&#]id=(\d+)/i);
+        m = raw.match(/music\.163\.com[^\s]*?[?&#]id=(\d+)/i);
         if (m) return { server: 'netease', id: m[1] };
         m = raw.match(/163\.com[^\s]*?[?&#]id=(\d+)/i);
         if (m) return { server: 'netease', id: m[1] };
@@ -303,13 +308,16 @@ import PageBanner from '../../components/PageBanner.astro';
         const parsed = parseLink(fLink.value);
         if (parsed) {
           if (parsed.server) fServer.value = parsed.server;
+          // 认出是电台就自动切到「播客 / 电台」类型
+          if (parsed.type) fType.value = parsed.type;
           if (!fName.value) fName.value = guessName(fLink.value);
         }
       });
 
       function guessName(text: string) {
         const parsed = parseLink(text);
-        return parsed ? '歌单 ' + parsed.id.slice(-6) : '';
+        if (!parsed) return '';
+        return (parsed.type === 'radio' ? '播客 ' : '歌单 ') + parsed.id.slice(-6);
       }
 
       form.addEventListener('submit', function (e) {
@@ -321,7 +329,8 @@ import PageBanner from '../../components/PageBanner.astro';
         const parsed = parseLink(linkRaw);
         const sourceId = parsed ? parsed.id : linkRaw.replace(/\s+/g, '');
         const server = (parsed && parsed.server) || fServer.value;
-        const name = fName.value.trim() || (sourceId ? '歌单 ' + sourceId.slice(-6) : '');
+        const name = fName.value.trim() ||
+          (sourceId ? (fType.value === 'radio' ? '播客 ' : '歌单 ') + sourceId.slice(-6) : '');
 
         if (!sourceId) { setFormMsg('请填写歌单链接或 ID', true); return; }
         if (!name) { setFormMsg('请填写歌单名称', true); return; }
