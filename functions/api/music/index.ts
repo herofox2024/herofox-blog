@@ -8,6 +8,22 @@ import {
   validatePlaylist,
 } from '../../_lib/music';
 
+/**
+ * 读当前歌单。
+ *
+ * 不先跑 ensureMusicSchema：那条 DDL 在冷启动时要两次数据库往返，
+ * 而表在绝大多数情况下早就建好了。先直接读，读失败（表不存在）再建表重试，
+ * 前台每次打开页面都走的这条路径就能少两次往返。
+ */
+async function readActive(DB: D1Database) {
+  try {
+    return await getActivePlaylist(DB);
+  } catch {
+    await ensureMusicSchema(DB);
+    return await getActivePlaylist(DB);
+  }
+}
+
 // 公开接口：前台 MusicWidget 需要读当前歌单，允许跨域方便本地预览
 const CORS = {
   'access-control-allow-origin': '*',
@@ -48,9 +64,9 @@ export async function onRequestGet(context: any) {
   const wantAll = url.searchParams.get('all') === '1';
 
   try {
-    await ensureMusicSchema(env.DB);
-
     if (wantAll) {
+      // 后台用，冷启动慢一点无所谓
+      await ensureMusicSchema(env.DB);
       if (!isAdmin(request, env)) return json({ error: '未授权' }, 401);
       const playlists = await listPlaylists(env.DB);
       return json({
@@ -66,7 +82,7 @@ export async function onRequestGet(context: any) {
       });
     }
 
-    const active = await getActivePlaylist(env.DB);
+    const active = await readActive(env.DB);
     return json({ active: toPublic(active) });
   } catch (e: any) {
     return json({ error: '读取歌单失败：' + (e?.message || e) }, 500);

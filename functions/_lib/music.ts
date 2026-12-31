@@ -24,9 +24,9 @@ export interface MusicPlaylistInput {
 
 export class ValidationError extends Error {}
 
-const SERVERS = ['netease', 'tencent', 'kugou', 'xiami', 'baidu'];
-// radio 是播客 / 电台，由 /api/music/radio 单独代理（Meting 不支持）
-const TYPES = ['playlist', 'song', 'album', 'artist', 'radio'];
+export const SERVERS = ['netease', 'tencent', 'kugou', 'xiami', 'baidu'];
+/** 资源类型。radio 是播客 / 电台，由 /api/music/radio 单独代理（Meting 不支持） */
+export const TYPES = ['playlist', 'song', 'album', 'artist', 'radio'];
 
 // 首次访问时自动建表（幂等），避免依赖部署流程先手动执行 schema.sql
 let schemaPromise: Promise<unknown> | null = null;
@@ -48,7 +48,12 @@ export function ensureMusicSchema(DB: D1Database): Promise<unknown> {
       await DB.prepare(
         'CREATE INDEX IF NOT EXISTS idx_music_active ON music_playlists(is_active, sort_order)'
       ).run();
-    })();
+    })().catch((err) => {
+      // 失败时把缓存的 Promise 清掉，下次调用会重新尝试
+      //（否则这个 isolate 会在原地一直用拒绝态）
+      schemaPromise = null;
+      throw err;
+    });
   }
   return schemaPromise;
 }

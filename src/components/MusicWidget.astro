@@ -384,7 +384,16 @@ const playlistId = (Astro.props.id ?? MUSIC_CONFIG.id).trim();
       if (loadPromise) return loadPromise;
       loading = true;
       if (!silent) showHint('正在加载歌单…');
-      loadPromise = fetch(buildUrl(MUSIC_CONFIG.server, MUSIC_CONFIG.type, MUSIC_CONFIG.id))
+      /* 先等后台配置到位再动手，否则会用构建期写死的旧歌单。
+         remoteReady 正常几百毫秒就 resolve；超时也只是退回默认歌单。 */
+      var ready = remoteReady || Promise.resolve(false);
+      loadPromise = ready
+        .then(function () {
+          return fetch(
+            buildUrl(MUSIC_CONFIG.server, MUSIC_CONFIG.type, MUSIC_CONFIG.id),
+            { cache: 'no-store' }
+          );
+        })
         .then(function (res) {
           if (!res.ok) throw new Error('HTTP ' + res.status);
           return res.json();
@@ -555,13 +564,19 @@ const playlistId = (Astro.props.id ?? MUSIC_CONFIG.id).trim();
           settled = true;
           resolve(ok);
         }
-        var timer = setTimeout(function () { done(false); }, 4000);
-        fetch('/api/music', { headers: { accept: 'application/json' } })
+        /* 给足时间：冷启动时 /api/music 要跑数据库，可能好几秒。
+           超时也只是改用构建期写死的默认歌单，不影响播放。 */
+        var timer = setTimeout(function () { done(false); }, 8000);
+        // 带时间戳 + no-store：挡掉任何中间层可能留下的缓存
+        fetch('/api/music?_=' + Date.now(), {
+          headers: { accept: 'application/json' },
+          cache: 'no-store'
+        })
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (data) {
             clearTimeout(timer);
             if (data && data.active) applyPlaylist(data.active);
-            done(true);
+            done(Boolean(data && data.active));
           })
           .catch(function () {
             clearTimeout(timer);
@@ -570,7 +585,8 @@ const playlistId = (Astro.props.id ?? MUSIC_CONFIG.id).trim();
       });
     }
 
-    loadRemotePlaylist().then(function () {
+    var remoteReady = loadRemotePlaylist();
+    remoteReady.then(function () {
       if (MUSIC_CONFIG.id) showHint('点击播放即可加载歌单');
       schedulePreload();
     });

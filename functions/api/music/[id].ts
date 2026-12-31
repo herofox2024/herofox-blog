@@ -2,6 +2,7 @@ import {
   ValidationError,
   deletePlaylist,
   ensureMusicSchema,
+  TYPES,
   updatePlaylist,
 } from '../../_lib/music';
 
@@ -69,7 +70,7 @@ export async function onRequestPut(context: any) {
         patch.server = server;
       }
       if (body.type !== undefined) {
-        if (!['playlist', 'song', 'album', 'artist'].includes(type)) {
+        if (!TYPES.includes(type)) {
           throw new ValidationError('不支持的资源类型：' + type);
         }
         patch.type = type;
